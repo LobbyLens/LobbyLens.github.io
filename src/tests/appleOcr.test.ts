@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { textFromShortcutHash } from '../config/appleShortcut';
+import { defaultCouriers } from '../config/couriers/defaults';
+import { defaultSettings } from '../config/building';
+import { demoResidents } from '../data/residents';
+import { analyzeLabelText } from '../services/labelAnalysis';
+
+describe('Apple Shortcuts raw text analysis', () => {
+  it('decodes multiline shortcut text from a URL fragment', () => {
+    const raw = 'Venkata Aathee\n11-99 Bellevue Avenue\nM5T 2N8 Toronto';
+    expect(textFromShortcutHash(`#ocr=${encodeURIComponent(raw)}`)).toBe(raw);
+    expect(textFromShortcutHash('#other=value')).toBeNull();
+  });
+  it('classifies, extracts, validates the building and verifies the resident without image regions', () => {
+    const raw = 'AMAZON\nVenkata Aathee\n11-99 Bellevue Avenue\nM5T 2N8 Toronto, Ontario Canada\nTBC121645496009';
+    const result = analyzeLabelText(raw, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.courier).toBe('Amazon Logistics');
+    expect(result.fields.recipientName).toBe('Venkata Aathee');
+    expect(result.fields.unit).toBe('11');
+    expect(result.fields.street).toBe('99 Bellevue Avenue');
+    expect(result.fields.warnings).toEqual([]);
+    expect(result.residentMatch.status).toBe('verified');
+    expect(result.residentMatch.suggested?.fullName).toBe('Venkata Aathee');
+    expect(result).not.toHaveProperty('confidence');
+    expect(result).not.toHaveProperty('regions');
+    expect(Object.values(result.timings).every(Number.isFinite)).toBe(true);
+  });
+
+  it('keeps building conflicts visible for confirmation', () => {
+    const raw = 'UPS\nSHIP TO\nMAYA CHEN\nUNIT 1001\n200 QUEEN STREET WEST\nTORONTO ON M5T 2N8';
+    const result = analyzeLabelText(raw, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.warnings.join(' ')).toMatch(/street address conflicts/);
+    expect(result.residentMatch.status).toBe('unresolved');
+  });
+});
