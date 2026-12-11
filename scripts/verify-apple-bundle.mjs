@@ -26,3 +26,16 @@ for (const key of seen) {
   gzipBytes += gzipSync(code).length;
 }
 console.log(`Apple OCR initial JS: ${(bytes / 1024).toFixed(1)} KiB (${(gzipBytes / 1024).toFixed(1)} KiB gzip), ${seen.size} static modules.`);
+
+// The disabled image OCR pages must not be reachable from either application entry.
+const disabledModule = /ScanBrowserOCR|OCRLab|imageProcessing|services\/ocr|tesseract\.js/i;
+for (const [key, entry] of Object.entries(manifest)) {
+  if (disabledModule.test(key) || disabledModule.test(entry.file || '')) {
+    throw new Error(`Disabled browser OCR module is included in the build: ${key}`);
+  }
+  if (!entry.file?.endsWith('.js')) continue;
+  const code = await readFile(`dist/${entry.file}`, 'utf8');
+  if (/tesseract\.js|createWorker\(|preprocessImage|getUserMedia/.test(code)) {
+    throw new Error(`Disabled browser OCR code is included in the build: ${entry.file}`);
+  }
+}

@@ -1,22 +1,22 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Boxes, Camera, ClipboardList, FlaskConical, LayoutDashboard, Settings2, SlidersHorizontal, Users, Menu, X } from 'lucide-react';
+import { Boxes, Camera, ClipboardList, LayoutDashboard, Settings2, SlidersHorizontal, Users, Menu, X } from 'lucide-react';
 import { APP_NAME } from './config/app';
 import { storage } from './services/storage';
 import type { ApplicationSettings, CourierConfig, OCRTestResult, Parcel, Resident } from './types';
 const ScanPage = lazy(() => import('./pages/Scan').then(module => ({ default: module.ScanPage })));
-const OCRLabPage = lazy(() => import('./pages/OCRLab').then(module => ({ default: module.OCRLabPage })));
+// Browser OCR and OCR Lab remain in the repository but are disconnected during the Apple OCR pilot.
 const DashboardPage = lazy(() => import('./pages/Management').then(module => ({ default: module.DashboardPage })));
 const RegisterPage = lazy(() => import('./pages/Management').then(module => ({ default: module.RegisterPage })));
 const DirectoryPage = lazy(() => import('./pages/Management').then(module => ({ default: module.DirectoryPage })));
 const RulesPage = lazy(() => import('./pages/Management').then(module => ({ default: module.RulesPage })));
 const SettingsPage = lazy(() => import('./pages/Management').then(module => ({ default: module.SettingsPage })));
 
-export type Page = 'dashboard' | 'scan' | 'register' | 'residents' | 'rules' | 'lab' | 'settings';
+export type Page = 'dashboard' | 'scan' | 'register' | 'residents' | 'rules' | 'settings';
 export interface AppData { settings: ApplicationSettings; couriers: CourierConfig[]; residents: Resident[]; parcels: Parcel[]; tests: OCRTestResult[] }
 const navigation = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'scan', label: 'Scan Parcel', icon: Camera },
   { id: 'register', label: 'Parcel Register', icon: ClipboardList }, { id: 'residents', label: 'Resident Directory', icon: Users },
-  { id: 'rules', label: 'Courier Rules', icon: SlidersHorizontal }, { id: 'lab', label: 'OCR Lab', icon: FlaskConical }, { id: 'settings', label: 'Settings', icon: Settings2 }
+  { id: 'rules', label: 'Courier Rules', icon: SlidersHorizontal }, { id: 'settings', label: 'Settings', icon: Settings2 }
 ] as const;
 export default function App() {
   const [data, setData] = useState<AppData | null>(null); const [page, setPage] = useState<Page>('dashboard');
@@ -46,11 +46,10 @@ export default function App() {
       <main className="content">{error && <div className="alert danger" role="alert">{error}</div>}{message && <div className="alert success" role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message">×</button></div>}
         {!data ? <div className="card p-8">Opening local workspace…</div> : <Suspense fallback={<div className="card p-8">Opening page…</div>}>
           {page === 'dashboard' && <DashboardPage data={data} navigate={navigate}/>}
-          {page === 'scan' && <ScanPage data={data} update={update} notify={setMessage}/>}
+          {page === 'scan' && <ScanPage/>}
           {page === 'register' && <RegisterPage data={data} update={update}/>}
           {page === 'residents' && <DirectoryPage data={data} update={update}/>}
           {page === 'rules' && <RulesPage data={data} update={update}/>}
-          {page === 'lab' && <OCRLabPage data={data} update={update}/>}
           {page === 'settings' && <SettingsPage data={data} update={update} reload={async () => { const [settings, couriers, residents, parcels, tests] = await Promise.all([storage.settings(), storage.couriers(), storage.residents(), storage.parcels(), storage.tests()]); setData({ settings, couriers, residents, parcels, tests }); }}/>}
         </Suspense>}
       </main>

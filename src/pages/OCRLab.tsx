@@ -1,3 +1,5 @@
+// Temporarily disabled: the OCR Lab belongs to the browser Tesseract flow.
+// No active page imports this module during the Apple OCR pilot.
 import { useEffect, useRef, useState } from 'react';
 import { Download, FlaskConical, Upload } from 'lucide-react';
 import type { AppData } from '../App';
