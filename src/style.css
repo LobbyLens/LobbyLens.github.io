@@ -27,6 +27,9 @@
 .apple-ocr-textarea{min-height:180px;resize:vertical;font-size:16px;line-height:1.5}
 .apple-ocr-raw{max-height:440px;overflow:auto;font-size:13px}
 .apple-ocr-url{overflow-wrap:anywhere;white-space:normal}
+.apple-ocr-handoff{display:grid;gap:10px;line-height:1.5}
+.apple-ocr-handoff ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.apple-ocr-handoff code{display:block;background:#fff;border:1px solid #e1e8e9;border-radius:6px;padding:9px;font-size:12px}
 @media(max-width:700px){.apple-ocr-option .actions,.apple-ocr-entry .actions{display:grid;grid-template-columns:1fr}.apple-ocr-option .actions>.button,.apple-ocr-entry .actions>.button{width:100%;min-height:48px}}
 
 .resident-candidate{width:100%;min-width:0;white-space:normal;text-align:left;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}

@@ -7,8 +7,10 @@ import { analyzeLabelText } from '../services/labelAnalysis';
 
 describe('Apple Shortcuts raw text analysis', () => {
   it('decodes multiline shortcut text from a URL fragment', () => {
-    const raw = 'Venkata Aathee\n11-99 Bellevue Avenue\nM5T 2N8 Toronto';
+    const raw = 'Venkata Aathee\n11-99 Bellevue Avenue\nM5T 2N8 Toronto\nTracking A+B & C#7';
     expect(textFromShortcutHash(`#ocr=${encodeURIComponent(raw)}`)).toBe(raw);
+    expect(textFromShortcutHash(`#ocr=${raw}`)).toBe(raw);
+    expect(textFromShortcutHash('#ocr=')).toBe('');
     expect(textFromShortcutHash('#other=value')).toBeNull();
   });
   it('classifies, extracts, validates the building and verifies the resident without image regions', () => {
