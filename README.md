@@ -62,6 +62,8 @@ To deploy elsewhere, run `npm run build`, then serve `dist/` with a static host 
 
 Residents, courier rules, settings and parcel records live in IndexedDB on the current browser and device. Older browser OCR test history remains in storage and exports, but the OCR Lab is disabled. The Apple OCR flow does not receive label images. Browser cache or storage clearing can remove local data. Export local data before clearing it. No real email or SMS is sent.
 
+The dashboard's appearance controls offer Inter, Bpmf Huninn, Sarala, Ysabeau Office, SN Pro and Google Sans, plus navy, teal, gold and coral primary colors. The selection is saved in local storage on this device and applies to both app routes. Font files are hosted in `public/fonts`, with their OFL licenses in `public/fonts/licenses`. Only the chosen font is requested by the browser; the service worker caches it for later visits.
+
 ## Validation
 
 ```sh

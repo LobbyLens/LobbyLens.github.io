@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Camera, Download, Plus, Trash2, Upload } from 'lucide-react';
 import type { AppData, Page } from '../App';
 import type { ApplicationSettings, CourierConfig, Parcel, Resident } from '../types';
@@ -8,6 +8,7 @@ import { demoResidents } from '../data/residents';
 import { classifyCourier, safeRegex, validateCouriers } from '../services/courierClassification';
 import { storage } from '../services/storage';
 import { APPLE_SHORTCUT_URL } from '../config/appleShortcut';
+import { colorOptions, fontOptions, readAppearance, saveAppearance, type Appearance } from '../config/appearance';
 import { newId } from '../utils/id';
 import { downloadCsv, downloadJson, parseCsv } from '../utils/download';
 type Update = <K extends keyof AppData>(key: K, value: AppData[K]) => Promise<void>;
@@ -16,6 +17,14 @@ const today = () => new Date().toLocaleDateString();
 const dateTime = (v?: string) => v ? new Date(v).toLocaleString() : '—';
 
 export function DashboardPage({ data, navigate }: { data: AppData; navigate: (p: Page) => void }) {
+  const [appearance, setAppearance] = useState(readAppearance);
+  useEffect(() => {
+    const sync = () => setAppearance(readAppearance());
+    window.addEventListener('storage', sync);
+    window.addEventListener('pageshow', sync);
+    return () => { window.removeEventListener('storage', sync); window.removeEventListener('pageshow', sync); };
+  }, []);
+  function chooseAppearance(next: Appearance) { saveAppearance(next); setAppearance(next); }
   const received = data.parcels.filter(p => day(p.receivedAt) === today()).length;
   const awaiting = data.parcels.filter(p => p.status === 'Awaiting collection').length;
   const collected = data.parcels.filter(p => p.status === 'Collected' && p.collectedAt && day(p.collectedAt) === today()).length;
@@ -23,6 +32,7 @@ export function DashboardPage({ data, navigate }: { data: AppData; navigate: (p:
   const corrections = data.parcels.filter(p => p.manualCorrection).length;
   const distribution = Object.entries(data.parcels.reduce<Record<string, number>>((a, p) => (a[p.courier] = (a[p.courier] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]);
   return <><div className="page-head"><div><div className="eyebrow">Overview</div><h1>Good day, concierge</h1><p>Parcel activity for {data.settings.buildingName}. All figures come from this browser.</p></div><a className="button primary" href={APPLE_SHORTCUT_URL}><Camera size={15}/> Scan Parcel</a></div>
+    <div className="card appearance-panel"><div className="field"><label htmlFor="dashboard-font">Font</label><select id="dashboard-font" className="select" value={appearance.font} onChange={event => chooseAppearance({ ...appearance, font: event.target.value as Appearance['font'] })}>{fontOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></div><div className="field"><span className="field-label" id="dashboard-color-label">Primary color</span><div className="appearance-colors" role="group" aria-labelledby="dashboard-color-label">{colorOptions.map(option => <button key={option.id} className="appearance-color" type="button" aria-pressed={appearance.color === option.id} onClick={() => chooseAppearance({ ...appearance, color: option.id })}><span className="appearance-color-swatch" style={{ backgroundColor: option.hex }} aria-hidden="true"/><span>{option.label}</span><span className="small muted">{option.hex}</span></button>)}</div></div></div>
     <div className="three-col">{[['Received today', received, 'Confirmed registrations'], ['Awaiting collection', awaiting, 'Current open parcels'], ['Collected today', collected, 'Marked as collected'], ['Apple OCR parcels', appleScans, 'Registered from Shortcuts'], ['Manual corrections', corrections, 'Registered parcels'], ['Total parcels', data.parcels.length, 'Stored on this device']].map(([label, value, hint]) => <div className="card metric" key={label}><div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className="metric-hint">{hint}</div></div>)}</div>
     <div className="two-col" style={{ marginTop: 20 }}><div className="card"><div className="card-header"><h2 className="m-0">Recent activity</h2><button className="button small ghost" onClick={() => navigate('register')}>View register <ArrowRight size={13}/></button></div>{data.parcels.length ? <div className="table-wrap"><table className="table"><thead><tr><th>Resident</th><th>Courier</th><th>Status</th><th>Received</th></tr></thead><tbody>{data.parcels.slice(0, 6).map(p => <tr key={p.id}><td><strong>{p.recipientName}</strong><br/><span className="muted">Unit {p.unit}</span></td><td>{p.courier}</td><td><Status status={p.status}/></td><td>{dateTime(p.receivedAt)}</td></tr>)}</tbody></table></div> : <div className="empty">No parcels registered yet. Scan a label to begin.</div>}</div>
       <div className="card"><div className="card-header"><h2 className="m-0">Courier distribution</h2><span className="badge">{data.parcels.length} PARCELS</span></div><div className="card-body stack">{distribution.length ? distribution.map(([name, count]) => <div key={name}><div className="detail-row"><span>{name}</span><strong>{count}</strong></div><div className="progress-track" style={{ marginTop: 7 }}><div style={{ width: `${count / data.parcels.length * 100}%` }}/></div></div>) : <div className="empty">Distribution will appear after registration.</div>}<div className="callout">Apple OCR text is processed locally. Resident notifications are simulated in this pilot.</div></div></div></div></>;
