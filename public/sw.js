@@ -1,5 +1,5 @@
 const BASE_PATH = new URL(self.registration.scope).pathname;
-const CACHE_NAME = `lobbylens-static-v9-${BASE_PATH}`;
+const CACHE_NAME = `lobbylens-static-v10-${BASE_PATH}`;
 const APPLE_PAGE = `${BASE_PATH}scan/apple-ocr/index.html`;
 const FONT_CSS = `${BASE_PATH}fonts/fonts.css?v=9`;
 

@@ -3,7 +3,7 @@ import type { ApplicationSettings, CourierConfig, OCRTestResult, Parcel, Residen
 import { defaultSettings } from '../../config/building';
 import { amazonRecipientLayout, defaultCouriers } from '../../config/couriers/defaults';
 import { demoResidents } from '../../data/residents';
-import { addUnit11, addVenkataAathee } from './migrations';
+import { addUnit11, addVenkataAathee, applyAdelaideBuilding, replaceResidentRoster } from './migrations';
 const dbPromise = openDB('lobbylens-v0', 1, { upgrade(db) { db.createObjectStore('kv'); } });
 const migrationPromise = dbPromise.then(async db => {
   const transaction = db.transaction('kv', 'readwrite');
@@ -41,6 +41,13 @@ const migrationPromise = dbPromise.then(async db => {
       await transaction.store.put({ ...settings, street: '99 Bellevue Avenue', postalCode: 'M5T 2N8' }, 'settings');
     }
     await transaction.store.put(true, 'bellevue-building-address-added');
+  }
+  if (!(await transaction.store.get('adelaide-building-roster-added'))) {
+    const settings = (await transaction.store.get('settings')) as ApplicationSettings | undefined;
+    const residents = (await transaction.store.get('residents')) as Resident[] | undefined;
+    await transaction.store.put(applyAdelaideBuilding(settings ?? defaultSettings), 'settings');
+    await transaction.store.put(replaceResidentRoster(residents ?? demoResidents), 'residents');
+    await transaction.store.put(true, 'adelaide-building-roster-added');
   }
   await transaction.done;
 });

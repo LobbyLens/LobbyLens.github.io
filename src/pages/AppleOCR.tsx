@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { APPLE_OCR_PATH, APPLE_SHORTCUT_URL, textFromShortcutHash } from '../config/appleShortcut';
-import { APP_NAME } from '../config/app';
 import { ParcelConfirmation, type ConfirmationDraft } from '../components/ParcelConfirmation';
 import { storage } from '../services/storage';
 import { analyzeLabelText } from '../services/labelAnalysis';
@@ -35,7 +34,7 @@ function persistSnapshot(snapshot: Snapshot) {
   catch { /* Safari may disable session storage; the live page still retains its state. */ }
 }
 
-export function AppleOCRPage() {
+export function AppleOCRPage({ onCancel }: { onCancel: () => void }) {
   const returnUrl = `${window.location.origin}${APPLE_OCR_PATH}/`;
   const automaticReturnPrefix = `${returnUrl}#ocr=`;
   const [initial] = useState(restoreSnapshot);
@@ -137,14 +136,13 @@ export function AppleOCRPage() {
     persistSnapshot(empty);
     setStage('source'); setRawText(''); setOriginal(null); setDraft(undefined); setRegistered(null); setError(''); setMessage('');
   }
+  function cancel() { reset(); onCancel(); }
   async function saveParcels(parcels: Parcel[]) { await storage.saveParcels(parcels); setData(current => current ? { ...current, parcels } : current); }
 
-  return <div className="apple-shell">
-    <header className="apple-topbar"><strong>{APP_NAME}</strong><span>Apple OCR</span><a href={import.meta.env.BASE_URL}>Main app</a></header>
-    <main className="content apple-content">
+  return <div className="apple-content">
       {error && stage !== 'source' && <div className="alert danger" role="alert">{error}</div>}
       {message && <div className="alert success" role="status">{message}</div>}
-      <div className="page-head"><div><div className="eyebrow">Parcel intake</div><h1>Apple OCR parcel scan</h1><p>Receive label text from the Scan Parcel shortcut, then confirm the extracted details.</p></div>{stage !== 'source' && <button className="button" onClick={reset}>Cancel</button>}</div>
+      <div className="page-head"><div><div className="eyebrow">Parcel intake</div><h1>Apple OCR parcel scan</h1><p>Receive label text from the Scan Parcel shortcut, then confirm the extracted details.</p></div><button className="button" onClick={cancel}>Cancel</button></div>
       <div className="scan-steps"><span className={stage === 'source' ? 'current' : ''}>1 · Receive text</span><b>›</b><span className={stage === 'results' ? 'current' : ''}>2 · Review details</span><b>›</b><span className={stage === 'done' ? 'current' : ''}>3 · Registered</span></div>
       {stage === 'source' && <div className="card apple-ocr-entry"><div className="card-header"><h2 className="m-0">Text from Apple OCR</h2><span className="badge blue">SHORTCUTS</span></div><div className="card-body stack">
         <p className="muted small" style={{ margin: 0 }}>When the shortcut includes recognized text in its return link, extraction starts as soon as this page opens. If your shortcut only copies text, use Paste &amp; Extract.</p>
@@ -156,10 +154,7 @@ export function AppleOCRPage() {
         <div className="actions"><button className="button" type="button" onClick={() => void extractText(rawText)}>Extract typed text</button><a className="button ghost" href={APPLE_SHORTCUT_URL}>Launch Scan Parcel shortcut</a></div>
         <p className="small muted" style={{ margin: 0 }}>The label text stays in the URL fragment and is removed from the address bar after arrival. Shortcut return page: <code className="apple-ocr-url">{returnUrl}</code></p>
       </div></div>}
-      {stage === 'results' && original && <div className="two-col"><div className="stack"><div className="card"><div className="card-header"><h2 className="m-0">Apple OCR text</h2></div><div className="card-body"><p className="small muted">Raw text from Apple Shortcuts. No image, confidence score or text regions were supplied.</p><pre className="apple-ocr-raw">{rawText}</pre></div></div></div>
-        {data ? <ParcelConfirmation key={scanKey} data={data} original={original} initialDraft={draft} onDraftChange={setDraft} source="apple-shortcuts" saveParcels={saveParcels} onRegistered={parcel => { setRegistered(parcel); setStage('done'); }} notify={setMessage} onCancel={reset} actions={<button className="button" onClick={() => setStage('source')}>Edit OCR text</button>}/> : <div className="card p-8">Opening local workspace…</div>}
-      </div>}
+      {stage === 'results' && original && (data ? <ParcelConfirmation key={scanKey} data={data} original={original} rawText={rawText} initialDraft={draft} onDraftChange={setDraft} source="apple-shortcuts" saveParcels={saveParcels} onRegistered={parcel => { setRegistered(parcel); setStage('done'); }} notify={setMessage} onCancel={cancel}/> : <div className="card p-8">Opening local workspace…</div>)}
       {stage === 'done' && <div className="card" style={{ maxWidth: 650 }}><div className="card-body stack" style={{ padding: 30 }}><span className="badge green" style={{ width: 'fit-content' }}><span aria-hidden="true">✓</span> REGISTERED</span><h1 style={{ margin: 0 }}>Parcel registered</h1><p className="muted small" style={{ margin: 0 }}>Resident notification simulated. No email or SMS was sent.</p><div className="callout">{registered?.recipientName} · Unit {registered?.unit} · {registered?.courier}</div><button className="button primary" onClick={() => { reset(); window.location.href = APPLE_SHORTCUT_URL; }}>Scan Next Parcel</button></div></div>}
-    </main>
   </div>;
 }

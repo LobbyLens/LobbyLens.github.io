@@ -8,7 +8,7 @@ const genericSenderAnchors = ['SHIP FROM', 'FROM', 'RETURN ADDRESS', 'SENDER'];
 const anchorRegex = (anchors: string[]) => new RegExp(`^(?:${anchors.map(a => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b\\s*[:\\-]?\\s*(.*)$`, 'i');
 const ignored = /^(?:TRACKING|TRK|REF|ORDER|QTY|WEIGHT|BILL|DATE|SERVICE|CANADA|TORONTO|ON\b|POSTAL)/i;
 const implicitThreeLineLayout: CourierRecipientLayout = { nameLine: 1, unitAddressLine: 2, postalCityLine: 3, headerKeywords: [] };
-export function normalizeAddress(s: string) { return normalizedText(s).replace(/\bST\b/g, 'STREET').replace(/\bAVE\b/g, 'AVENUE').replace(/\bRD\b/g, 'ROAD').replace(/[.,]/g, ''); }
+export function normalizeAddress(s: string) { return normalizedText(s).replace(/\bST\b/g, 'STREET').replace(/\bAVE\b/g, 'AVENUE').replace(/\bRD\b/g, 'ROAD').replace(/\bW\b/g, 'WEST').replace(/\bE\b/g, 'EAST').replace(/\bN\b/g, 'NORTH').replace(/\bS\b/g, 'SOUTH').replace(/[.,]/g, ''); }
 function layoutLines(lines: string[], settings: ApplicationSettings, layout: CourierRecipientLayout | undefined, recipientAnchor: RegExp): string[] | undefined {
   if (!layout) return undefined;
   const length = Math.max(layout.nameLine, layout.unitAddressLine, layout.postalCityLine);

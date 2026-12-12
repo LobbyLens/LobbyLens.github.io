@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { PackageSearch, Camera, ClipboardList, LayoutDashboard, Settings2, SlidersHorizontal, Users, Menu, X } from 'lucide-react';
 import { APP_NAME } from './config/app';
+import { APPLE_OCR_PATH } from './config/appleShortcut';
 import { storage } from './services/storage';
 import type { ApplicationSettings, CourierConfig, OCRTestResult, Parcel, Resident } from './types';
 const ScanPage = lazy(() => import('./pages/Scan').then(module => ({ default: module.ScanPage })));
@@ -11,19 +12,31 @@ const DirectoryPage = lazy(() => import('./pages/Management').then(module => ({ 
 const RulesPage = lazy(() => import('./pages/Management').then(module => ({ default: module.RulesPage })));
 const SettingsPage = lazy(() => import('./pages/Management').then(module => ({ default: module.SettingsPage })));
 
-export type Page = 'dashboard' | 'scan' | 'register' | 'residents' | 'rules' | 'settings';
+export type Page = 'dashboard' | 'scan' | 'apple-ocr' | 'register' | 'residents' | 'rules' | 'settings';
 export interface AppData { settings: ApplicationSettings; couriers: CourierConfig[]; residents: Resident[]; parcels: Parcel[]; tests: OCRTestResult[] }
 const navigation = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'scan', label: 'Scan Parcel', icon: Camera },
   { id: 'register', label: 'Parcel Register', icon: ClipboardList }, { id: 'residents', label: 'Resident Directory', icon: Users },
   { id: 'rules', label: 'Courier Rules', icon: SlidersHorizontal }, { id: 'settings', label: 'Settings', icon: Settings2 }
 ] as const;
-export default function App() {
-  const [data, setData] = useState<AppData | null>(null); const [page, setPage] = useState<Page>('dashboard');
+const isAppleRoute = () => window.location.pathname.replace(/\/(?:index\.html)?\/?$/, '') === APPLE_OCR_PATH;
+
+export default function App({ renderAppleRoute }: { renderAppleRoute?: (onCancel: () => void) => ReactNode }) {
+  const [data, setData] = useState<AppData | null>(null); const [page, setPage] = useState<Page>(isAppleRoute() ? 'apple-ocr' : 'dashboard');
   const [menu, setMenu] = useState(false); const [message, setMessage] = useState(''); const [error, setError] = useState('');
-  useEffect(() => { Promise.all([storage.settings(), storage.couriers(), storage.residents(), storage.parcels(), storage.tests()])
-    .then(([settings, couriers, residents, parcels, tests]) => setData({ settings, couriers, residents, parcels, tests }))
-    .catch(() => setError('Browser storage could not be opened. Check private browsing or storage permissions.')); }, []);
+  useEffect(() => {
+    if (page === 'apple-ocr' || data) return;
+    let active = true;
+    Promise.all([storage.settings(), storage.couriers(), storage.residents(), storage.parcels(), storage.tests()])
+      .then(([settings, couriers, residents, parcels, tests]) => { if (active) setData({ settings, couriers, residents, parcels, tests }); })
+      .catch(() => { if (active) setError('Browser storage could not be opened. Check private browsing or storage permissions.'); });
+    return () => { active = false; };
+  }, [page, data]);
+  useEffect(() => {
+    const onPopState = () => setPage(isAppleRoute() ? 'apple-ocr' : 'dashboard');
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   async function update<K extends keyof AppData>(key: K, value: AppData[K]) {
     try {
       if (key === 'settings') await storage.saveSettings(value as ApplicationSettings);
@@ -34,17 +47,20 @@ export default function App() {
       setData(d => d ? { ...d, [key]: value } : d); setError('');
     } catch { setError('Could not save to this browser. Check available storage.'); throw new Error('Storage failed.'); }
   }
-  function navigate(next: Page) { setPage(next); setMenu(false); setMessage(''); window.scrollTo(0, 0); }
+  function navigate(next: Page) {
+    if (isAppleRoute() && next !== 'apple-ocr') history.pushState(history.state, '', import.meta.env.BASE_URL);
+    setPage(next); setMenu(false); setMessage(''); window.scrollTo(0, 0);
+  }
   return <div className="app-shell">
     <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
       <div className="brand"><span className="brand-mark"><PackageSearch size={21}/></span><span><strong>{APP_NAME}</strong><small>Concierge workspace</small></span><button className="icon-button mobile-only ml-auto" aria-label="Close menu" onClick={() => setMenu(false)}><X size={19}/></button></div>
-      <nav aria-label="Main navigation">{navigation.map(item => <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)}><item.icon size={18}/><span>{item.label}</span></button>)}</nav>
+      <nav aria-label="Main navigation">{navigation.map(item => <button key={item.id} className={`nav-item ${page === item.id || (page === 'apple-ocr' && item.id === 'scan') ? 'active' : ''}`} onClick={() => navigate(item.id)}><item.icon size={18}/><span>{item.label}</span></button>)}</nav>
       <div className="sidebar-foot"><span className="status-dot"/> Local pilot <small>Data stays in this browser</small></div>
     </aside>
     {menu && <button className="menu-backdrop" aria-label="Close menu" onClick={() => setMenu(false)}/>}
-    <div className="main-area"><header className="topbar"><button className="icon-button mobile-only" aria-label="Open menu" onClick={() => setMenu(true)}><Menu size={21}/></button><div className="topbar-title">{navigation.find(n => n.id === page)?.label}</div><div className="topbar-right"><span className="topbar-building">{data?.settings.buildingName || 'Loading building'}</span><span className="demo-chip">V0 DEMO</span></div></header>
+    <div className="main-area"><header className="topbar"><button className="icon-button mobile-only" aria-label="Open menu" onClick={() => setMenu(true)}><Menu size={21}/></button><div className="topbar-title">{page === 'apple-ocr' ? 'Apple OCR parcel scan' : navigation.find(n => n.id === page)?.label}</div><div className="topbar-right"><span className="topbar-building">{data?.settings.buildingName || (page === 'apple-ocr' ? '525 Adelaide St W' : 'Loading building')}</span></div></header>
       <main className="content">{error && <div className="alert danger" role="alert">{error}</div>}{message && <div className="alert success" role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message">×</button></div>}
-        {!data ? <div className="card p-8">Opening local workspace…</div> : <Suspense fallback={<div className="card p-8">Opening page…</div>}>
+        {page === 'apple-ocr' && renderAppleRoute ? renderAppleRoute(() => navigate('dashboard')) : !data ? <div className="card p-8">Opening local workspace…</div> : <Suspense fallback={<div className="card p-8">Opening page…</div>}>
           {page === 'dashboard' && <DashboardPage data={data} navigate={navigate}/>}
           {page === 'scan' && <ScanPage/>}
           {page === 'register' && <RegisterPage data={data} update={update}/>}

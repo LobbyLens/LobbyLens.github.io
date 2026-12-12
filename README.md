@@ -11,20 +11,20 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5176/`. Apple OCR runs in the installed iPhone Shortcut and returns raw text to the hosted Apple OCR page. `npm run build` creates a static site in `dist/`.
+Open `http://localhost:5176/`. Apple OCR runs in the installed iPhone Shortcut and returns raw text to the app's `/scan/apple-ocr` route. `npm run build` creates a static site in `dist/`.
 
 ## Architecture
 
-- `src/pages`: dashboard, Apple OCR scan entry, parcel register, directory, courier rules and settings. `ScanBrowserOCR.tsx` and `OCRLab.tsx` retain the disabled browser OCR interfaces.
+- `src/pages`: dashboard, Apple OCR scan flow, parcel register, directory, courier rules and settings. `ScanBrowserOCR.tsx` and `OCRLab.tsx` retain the disabled browser OCR interfaces.
 - `src/services/ocr` and `src/services/imageProcessing`: retained browser OCR implementation, disconnected from the active app and excluded from the production bundle.
 - `src/services/courierClassification`, `fieldExtraction`, `residentMatching`: deterministic logic independent of React.
 - `src/services/storage`: IndexedDB records, configuration and test history.
 - `src/components/ParcelConfirmation`: shared extraction review, resident confirmation and parcel registration for browser and Apple OCR.
-- `src/config`: app name, demonstration building and default courier rules.
-- `src/data`: fictional residents and demonstration label data.
+- `src/config`: app name, building address and default courier rules.
+- `src/data`: the supplied resident roster and disabled demonstration label data.
 - `src/tests/fixtures`: raw OCR text fixtures for deterministic rule tests.
 
-The pilot includes 50 fictional residents across 30 demonstration units, plus Venkata Aathee in unit 11. Demonstration emails use the reserved `example.com` domain. Synthetic label rendering remains in the disabled browser OCR source for future testing.
+The default directory contains Venkata Aathee and the ten supplied residents. The configured building is 525 Adelaide St W, Toronto ON M5V 0N7. A one-time IndexedDB migration replaces the previous demonstration residents and building address on existing devices while preserving parcel records and other settings. Synthetic label rendering remains in the disabled browser OCR source for future testing.
 
 ## Apple Shortcuts OCR
 
@@ -36,15 +36,15 @@ To return the text automatically, replace the shortcut's final bare **Open URLs*
 2. **Text** containing `https://lobbylens.github.io/scan/apple-ocr/#ocr=` followed immediately by the **URL Encoded Text** magic variable.
 3. **Open URLs** using that Text result. Keep **Copy to Clipboard** before these actions if you want a backup.
 
-Opening only `https://lobbylens.github.io/scan/apple-ocr` does not pass any label text to the web app. With the fragment link, LobbyLens removes the fragment from the address bar and runs extraction on arrival; no **Paste & Extract** tap is needed. The URL fragment is not sent in the HTTP request, but the full link may briefly appear in Safari history or Shortcuts. Review the fields before registering. **Scan Next Parcel** relaunches the shortcut. Apple Shortcuts supplies raw text only, so this flow shows no OCR confidence, bounding boxes or image preview. Parcel records store `ocrSource: "apple-shortcuts"`.
+Opening only `https://lobbylens.github.io/scan/apple-ocr` does not pass any label text to the web app. With the fragment link, LobbyLens removes the fragment from the address bar and runs extraction on arrival; no **Paste & Extract** tap is needed. The URL fragment is not sent in the HTTP request, but the full link may briefly appear in Safari history or Shortcuts. The return route uses the same sidebar and header as the dashboard, and **Cancel** goes back to the dashboard. **Scan Next Parcel** relaunches the shortcut. Apple Shortcuts supplies raw text only, so this flow shows no OCR confidence, bounding boxes or image preview. Parcel records store `ocrSource: "apple-shortcuts"`.
 
 **Paste & Extract** remains a fallback for shortcuts that only copy text. Safari may show its own **Paste** prompt or block clipboard access. If it does, tap the text box and use the iPhone's **Paste** command; that paste triggers extraction. If needed, tap **Extract typed text**. Clipboard access requires a secure context (HTTPS or localhost), so the local Wi-Fi `http://192.168...:5176` address cannot use automatic clipboard reading. Both paths use the same deterministic courier, field, building-address and resident rules as browser OCR. Use a trusted HTTPS deployment for real labels; the local HTTP link is for testing.
 
-The Apple OCR URL has its own JavaScript entry and does not import camera capture, image preprocessing, OCR Lab, dashboard or Tesseract.js. The main app lazy-loads its other pages. The Apple page renders **Paste & Extract** while local IndexedDB data opens, and it reads the clipboard only after a tap. It keeps the current draft in session storage, flushes it when Safari hides the page, and checks for new Shortcut text on `visibilitychange` and `pageshow` without reloading data or the UI. Console logs prefixed `[LobbyLens Apple OCR]` report initialization, clipboard, classification, field extraction and resident matching timings without logging label text. `npm run build` checks the Apple entry's import graph and prints its initial JavaScript size.
+The Apple OCR URL has its own JavaScript entry for direct navigation but renders inside the main app shell. Dashboard and other management pages remain lazy, and the Apple route does not load camera capture, image preprocessing, OCR Lab or Tesseract.js. **Paste & Extract** is available while local IndexedDB data opens, and it reads the clipboard only after a tap. The current draft is kept in session storage, flushed when Safari hides the page, and checked for new Shortcut text on `visibilitychange` and `pageshow` without reloading data or the UI. Console logs prefixed `[LobbyLens Apple OCR]` report initialization, clipboard, classification, field extraction and resident matching timings without logging label text. `npm run build` checks the Apple entry's static import graph and prints its initial JavaScript size.
 
 ## Workflow
 
-From the dashboard, **Scan Parcel** launches the `Scan Parcel` iPhone Shortcut directly. The shortcut photographs the label, recognizes its text and opens `/scan/apple-ocr/` with the encoded text in the URL fragment. LobbyLens immediately extracts the fields, validates the building and matches a resident. Review or correct the result before registration. Potential duplicate tracking numbers require an additional acknowledgment. The parcel then appears in the register and dashboard. Notifications are only simulated.
+From the dashboard, **Scan Parcel** launches the `Scan Parcel` iPhone Shortcut directly. The shortcut photographs the label, recognizes its text and opens `/scan/apple-ocr/` with the encoded text in the URL fragment. LobbyLens immediately extracts the fields, validates the building and matches a resident. Resident match appears first; **View OCR text** and **View extracted details** reveal the supporting sections below it. Storage is selected from B1, B2, B3, CB, BW, GN, PH or a typed **Other** location. Notes appear only when requested. Potential duplicate tracking numbers require an additional acknowledgment. The parcel then appears in the register and dashboard. Notifications are only simulated.
 
 The browser Tesseract scan page and OCR Lab are temporarily disconnected. Their source remains in `ScanBrowserOCR.tsx`, `OCRLab.tsx`, `src/services/ocr` and `src/services/imageProcessing` for a later restore. The production bundle check rejects these modules if they become reachable.
 
@@ -79,8 +79,8 @@ The automated tests cover classification, ambiguity, unknown couriers, extractio
 On iPhone, open the HTTPS deployment and:
 
 1. Confirm the dashboard **Scan Parcel** button launches the installed Shortcut directly.
-2. Photograph a label in the Shortcut and confirm the Apple OCR page extracts its returned text automatically.
-3. Inspect the extracted fields, correct one, select the resident and register.
+2. Photograph a label in the Shortcut and confirm the LobbyLens scan view extracts its returned text automatically.
+3. Check the resident match, open the extracted details if a correction is needed, select a storage tile and register.
 4. Scan a second parcel, then test a missing unit, a wrong building address and an ambiguous recipient; confirm none register automatically.
 5. Refresh, verify the register persists, mark a parcel collected, export data, and run repeated scans while monitoring memory and crashes.
 
@@ -90,4 +90,4 @@ Physical iOS devices have **not** been tested in this workspace. Repeated scan s
 
 This is a V0 pilot. Barcode decoding, visual layout template editing, real notifications, authentication, cloud sync and production privacy controls are deferred. Rule patterns are illustrative and will need extension for real courier labels. Poor lighting, skew, label damage, handwriting and unrecognized formats can require manual correction. Browser support and memory limits vary, especially on mobile.
 
-If OCR initialization fails, check network access for the first English model download, then use **Settings → Reset OCR worker** and retry. If camera access fails, use the native capture input or upload, and check that the page is served from HTTPS or localhost. If saving fails, check browser storage availability; private browsing may limit IndexedDB. No app can guarantee mobile browsers will never crash.
+If the Shortcut returns without text, check its final URL and **Recognized Text** variable, then use **Paste & Extract** or the manual text field. If saving fails, check browser storage availability; private browsing may limit IndexedDB. No app can guarantee mobile browsers will never crash.

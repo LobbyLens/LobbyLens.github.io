@@ -11,16 +11,19 @@ export interface ConfirmationDraft {
   residentId: string;
   residentSearch: string;
   storageLocation: string;
+  storageChoice?: string;
   notes: string;
   duplicateApproved: boolean;
 }
 
 type IntakeData = Pick<AppData, 'settings' | 'couriers' | 'residents' | 'parcels'>;
 type Source = NonNullable<Parcel['ocrSource']>;
+const storageTiles = ['B1', 'B2', 'B3', 'CB', 'BW', 'GN', 'PH'] as const;
 
-export function ParcelConfirmation({ data, original, source, ocrProcessingMs = 0, image, initialDraft, onDraftChange, saveParcels, onRegistered, notify, actions, onCancel }: {
+export function ParcelConfirmation({ data, original, rawText, source, ocrProcessingMs = 0, image, initialDraft, onDraftChange, saveParcels, onRegistered, notify, actions, onCancel }: {
   data: IntakeData;
   original: ExtractedLabelFields;
+  rawText?: string;
   source: Source;
   ocrProcessingMs?: number;
   image?: Blob | null;
@@ -39,7 +42,11 @@ export function ParcelConfirmation({ data, original, source, ocrProcessingMs = 0
   })());
   const [residentSearch, setResidentSearch] = useState(initialDraft?.residentSearch || '');
   const [storageLocation, setStorageLocation] = useState(initialDraft?.storageLocation || '');
+  const [storageChoice, setStorageChoice] = useState(initialDraft?.storageChoice || (storageTiles.some(tile => tile === initialDraft?.storageLocation) ? initialDraft?.storageLocation || '' : initialDraft?.storageLocation ? 'Other' : ''));
   const [notes, setNotes] = useState(initialDraft?.notes || '');
+  const [showNotes, setShowNotes] = useState(!!initialDraft?.notes);
+  const [showOcrText, setShowOcrText] = useState(false);
+  const [showExtractedDetails, setShowExtractedDetails] = useState(false);
   const [duplicateApproved, setDuplicateApproved] = useState(initialDraft?.duplicateApproved || false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -48,8 +55,8 @@ export function ParcelConfirmation({ data, original, source, ocrProcessingMs = 0
   const duplicate = potentialDuplicate(data.parcels, fields.courier, fields.trackingNumber);
 
   useEffect(() => {
-    onDraftChange?.({ fields, residentId, residentSearch, storageLocation, notes, duplicateApproved });
-  }, [fields, residentId, residentSearch, storageLocation, notes, duplicateApproved]);
+    onDraftChange?.({ fields, residentId, residentSearch, storageLocation, storageChoice, notes, duplicateApproved });
+  }, [fields, residentId, residentSearch, storageLocation, storageChoice, notes, duplicateApproved]);
 
   function edit(key: keyof ExtractedLabelFields, value: string) {
     const next = { ...fields, [key]: value };
@@ -64,6 +71,7 @@ export function ParcelConfirmation({ data, original, source, ocrProcessingMs = 0
   async function register() {
     if (saving) return;
     if (!chosen) { setError('Select and confirm a resident before registering.'); return; }
+    if (storageChoice === 'Other' && !storageLocation.trim()) { setError('Enter the other storage location before registering.'); return; }
     if (duplicate && !duplicateApproved) { setError('Potential duplicate: confirm the duplicate warning before registering.'); return; }
     const corrected = { ...fields, recipientName: fields.recipientName || chosen.fullName, unit: fields.unit || chosen.unit };
     const manualCorrection = source === 'manual' || (Object.keys(corrected) as (keyof ExtractedLabelFields)[]).some(key => key !== 'warnings' && corrected[key] !== original[key]);
@@ -85,7 +93,31 @@ export function ParcelConfirmation({ data, original, source, ocrProcessingMs = 0
 
   return <div className="stack">
     {error && <div className="alert danger" role="alert">{error}</div>}
-    <div className="card"><div className="card-header"><h2 className="m-0">Review extracted details</h2><span className="badge">CONCIERGE CONFIRMATION</span></div>
+    <div className="card"><div className="card-header"><h2 className="m-0">Resident match</h2><span className={`badge ${match.status === 'verified' ? 'green' : match.status === 'possible' ? 'amber' : 'red'}`}>{match.status.toUpperCase()}</span></div>
+      <div className="card-body stack">
+        <p className="small muted" style={{ margin: 0 }}>{match.explanation}</p>
+        {match.conflicts.length > 0 && <div className="alert danger" style={{ margin: 0 }}>{match.conflicts.join(' · ')}</div>}
+        {match.candidates.length > 0 && <div className="stack" style={{ gap: 6 }}>{match.candidates.map(candidate => <button key={candidate.resident.id} type="button" aria-pressed={residentId === candidate.resident.id} className={`button resident-candidate ${residentId === candidate.resident.id ? 'selected' : ''}`} onClick={() => { setResidentSearch(''); setResidentId(candidate.resident.id); }}><span>{candidate.resident.fullName} · Unit {candidate.resident.unit}</span><span className="small muted">{candidate.evidence.join(', ')}</span></button>)}</div>}
+        <div className="field"><label htmlFor="resident-search">Search and confirm resident</label><input id="resident-search" className="input" placeholder="Name or unit" value={residentSearch} onChange={event => { const next = event.target.value; setResidentSearch(next); if (chosen && !`${chosen.fullName} ${chosen.unit}`.toLowerCase().includes(next.toLowerCase())) setResidentId(''); }}/>
+          <select className="select" aria-label="Confirmed resident" value={residentId} onChange={event => setResidentId(event.target.value)}><option value="">Select a resident…</option>{data.residents.filter(resident => resident.active && `${resident.fullName} ${resident.unit}`.toLowerCase().includes(residentSearch.toLowerCase())).map(resident => <option key={resident.id} value={resident.id}>{resident.fullName} · Unit {resident.unit}</option>)}</select>
+        </div>
+        <div className="small muted">{fields.courier}{fields.trackingNumber ? ` · Tracking ${fields.trackingNumber}` : ''}</div>
+        <fieldset className="storage-field"><legend>Storage location</legend><div className="storage-tiles">{[...storageTiles, 'Other'].map(tile => <button key={tile} className={`storage-tile ${storageChoice === tile ? 'selected' : ''}`} type="button" aria-pressed={storageChoice === tile} onClick={() => { setStorageChoice(tile); setStorageLocation(tile === 'Other' ? '' : tile); }}>{tile}</button>)}</div>
+          {storageChoice === 'Other' && <div className="field"><label htmlFor="storage-other">Other storage location</label><input id="storage-other" className="input" value={storageLocation} onChange={event => setStorageLocation(event.target.value)} placeholder="Enter storage location"/></div>}
+        </fieldset>
+        <div><button className="button ghost small" type="button" aria-expanded={showNotes} onClick={() => setShowNotes(value => !value)}>{showNotes ? 'Hide notes' : notes ? 'View notes' : 'Add notes'}</button></div>
+        {showNotes && <div className="field"><label htmlFor="parcel-notes">Notes</label><textarea id="parcel-notes" className="textarea" value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional parcel notes"/></div>}
+        {duplicate && <label className="check alert warning" style={{ margin: 0 }}><input type="checkbox" checked={duplicateApproved} onChange={event => setDuplicateApproved(event.target.checked)}/> Potential duplicate of parcel {duplicate.id.slice(0, 8)}. I reviewed it.</label>}
+        <button className="button primary" disabled={saving || !residentId || (!!duplicate && !duplicateApproved)} onClick={register}><Check size={16}/> {saving ? 'Saving…' : 'Confirm & Register Parcel'}</button>
+        <div className="actions">{actions}<button className="button ghost" onClick={onCancel}>Cancel</button></div>
+      </div>
+    </div>
+    <div className="actions review-toggles">
+      {rawText && <button className="button" type="button" aria-expanded={showOcrText} onClick={() => setShowOcrText(value => !value)}>{showOcrText ? 'Hide OCR text' : 'View OCR text'}</button>}
+      <button className="button" type="button" aria-expanded={showExtractedDetails} onClick={() => setShowExtractedDetails(value => !value)}>{showExtractedDetails ? 'Hide extracted details' : 'View extracted details'}</button>
+    </div>
+    {showOcrText && rawText && <div className="card"><div className="card-header"><h2 className="m-0">Apple OCR text</h2></div><div className="card-body"><pre className="apple-ocr-raw">{rawText}</pre></div></div>}
+    {showExtractedDetails && <div className="card"><div className="card-header"><h2 className="m-0">Review extracted details</h2></div>
       <div className="card-body stack">
         {fields.warnings.map(warning => <div className="alert warning" key={warning} style={{ marginBottom: 0 }}>{warning}</div>)}
         <div className="field-grid">
@@ -99,21 +131,7 @@ export function ParcelConfirmation({ data, original, source, ocrProcessingMs = 0
           <Field label="Province" value={fields.province} onChange={value => edit('province', value)}/>
         </div>
       </div>
-    </div>
-    <div className="card"><div className="card-header"><h2 className="m-0">Resident match</h2><span className={`badge ${match.status === 'verified' ? 'green' : match.status === 'possible' ? 'amber' : 'red'}`}>{match.status.toUpperCase()}</span></div>
-      <div className="card-body stack">
-        <p className="small muted" style={{ margin: 0 }}>{match.explanation}</p>
-        {match.conflicts.length > 0 && <div className="alert danger" style={{ margin: 0 }}>{match.conflicts.join(' · ')}</div>}
-        {match.candidates.length > 0 && <div className="stack" style={{ gap: 6 }}>{match.candidates.map(candidate => <button key={candidate.resident.id} className="button resident-candidate" onClick={() => setResidentId(candidate.resident.id)}><span>{candidate.resident.fullName} · Unit {candidate.resident.unit}</span><span className="small muted">{candidate.evidence.join(', ')}</span></button>)}</div>}
-        <div className="field"><label htmlFor="resident-search">Search and confirm resident</label><input id="resident-search" className="input" placeholder="Name or unit" value={residentSearch} onChange={event => setResidentSearch(event.target.value)}/>
-          <select className="select" aria-label="Confirmed resident" value={residentId} onChange={event => setResidentId(event.target.value)}><option value="">Select a resident…</option>{data.residents.filter(resident => resident.active && `${resident.fullName} ${resident.unit}`.toLowerCase().includes(residentSearch.toLowerCase())).map(resident => <option key={resident.id} value={resident.id}>{resident.fullName} · Unit {resident.unit}</option>)}</select>
-        </div>
-        <div className="field-grid"><Field label="Storage location" value={storageLocation} onChange={setStorageLocation}/><Field label="Notes" value={notes} onChange={setNotes}/></div>
-        {duplicate && <label className="check alert warning" style={{ margin: 0 }}><input type="checkbox" checked={duplicateApproved} onChange={event => setDuplicateApproved(event.target.checked)}/> Potential duplicate of parcel {duplicate.id.slice(0, 8)}. I reviewed it.</label>}
-        <button className="button primary" disabled={saving || !residentId || (!!duplicate && !duplicateApproved)} onClick={register}><Check size={16}/> {saving ? 'Saving…' : 'Confirm & Register Parcel'}</button>
-        <div className="actions">{actions}<button className="button ghost" onClick={onCancel}>Cancel</button></div>
-      </div>
-    </div>
+    </div>}
   </div>;
 }
 

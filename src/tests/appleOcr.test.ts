@@ -14,12 +14,12 @@ describe('Apple Shortcuts raw text analysis', () => {
     expect(textFromShortcutHash('#other=value')).toBeNull();
   });
   it('classifies, extracts, validates the building and verifies the resident without image regions', () => {
-    const raw = 'AMAZON\nVenkata Aathee\n11-99 Bellevue Avenue\nM5T 2N8 Toronto, Ontario Canada\nTBC121645496009';
+    const raw = 'AMAZON\nVenkata Aathee\n11-525 Adelaide St W\nM5V 0N7 Toronto, Ontario Canada\nTBC121645496009';
     const result = analyzeLabelText(raw, defaultSettings, defaultCouriers, demoResidents);
     expect(result.fields.courier).toBe('Amazon Logistics');
     expect(result.fields.recipientName).toBe('Venkata Aathee');
     expect(result.fields.unit).toBe('11');
-    expect(result.fields.street).toBe('99 Bellevue Avenue');
+    expect(result.fields.street).toBe('525 Adelaide St W');
     expect(result.fields.warnings).toEqual([]);
     expect(result.residentMatch.status).toBe('verified');
     expect(result.residentMatch.suggested?.fullName).toBe('Venkata Aathee');
@@ -29,9 +29,16 @@ describe('Apple Shortcuts raw text analysis', () => {
   });
 
   it('keeps building conflicts visible for confirmation', () => {
-    const raw = 'UPS\nSHIP TO\nMAYA CHEN\nUNIT 1001\n200 QUEEN STREET WEST\nTORONTO ON M5T 2N8';
+    const raw = 'UPS\nSHIP TO\nYASMEEN FERRIS\nUNIT 335\n200 QUEEN STREET WEST\nTORONTO ON M5V 0N7';
     const result = analyzeLabelText(raw, defaultSettings, defaultCouriers, demoResidents);
     expect(result.fields.warnings.join(' ')).toMatch(/street address conflicts/);
     expect(result.residentMatch.status).toBe('unresolved');
+  });
+  it('accepts the full Street West spelling for the configured St W address', () => {
+    const raw = 'UPS\nSHIP TO\nYasmeen Ferris\n335-525 Adelaide Street West\nToronto ON M5V 0N7';
+    const result = analyzeLabelText(raw, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.unit).toBe('335');
+    expect(result.fields.warnings).toEqual([]);
+    expect(result.residentMatch.status).toBe('verified');
   });
 });
