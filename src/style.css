@@ -59,7 +59,9 @@
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea{font-size:16px}
 
-input[type="date"]{min-width:0;max-width:100%}
+.date-filter-field{min-width:0;max-width:100%;overflow:hidden}
+.date-filter-input{display:block;width:100%;min-width:0;max-width:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;line-height:1.3}
+.date-filter-input::-webkit-date-and-time-value{text-align:left;min-height:1.3em}
 .app-dialog{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:12px;background:#fff;box-shadow:0 20px 60px #142b3340;overflow:hidden}
 .app-dialog::backdrop{background:#142b3380}
 .app-dialog-card{display:flex;flex-direction:column;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);border:0;box-shadow:none}
@@ -69,8 +71,11 @@ input[type="date"]{min-width:0;max-width:100%}
 .app-dialog .detail-list strong{overflow-wrap:anywhere}
 .parcel-card-meta{display:grid;gap:3px;min-width:0;margin:7px 0 15px;overflow-wrap:anywhere}
 .parcel-card-identifiers{display:flex;flex-wrap:wrap;gap:0 5px;min-width:0}
-.parcel-card-details{min-height:44px}
-.resident-mobile-card{gap:9px}
-.resident-mobile-actions .button{flex:1;min-height:44px}
+.parcel-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.parcel-card-actions .button{min-width:0;min-height:44px;padding:7px 8px;white-space:normal}
+.resident-mobile-card{gap:4px}
+.resident-mobile-card .detail-row strong{font-size:15px;line-height:1.25}
+.resident-mobile-actions{margin-top:5px}
+.resident-mobile-actions .button{flex:1;min-height:40px;padding:7px 12px}
 @media(max-width:700px){.mobile-cards .detail-row strong{min-width:0;overflow-wrap:anywhere}.field-grid.three.parcel-detail-grid,.field-grid.three.resident-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.resident-alias-field{grid-column:1/-1}}
 @media(max-width:360px){.field-grid.three.parcel-detail-grid,.field-grid.three.resident-editor-grid{grid-template-columns:minmax(0,1fr)}}
