@@ -4,7 +4,13 @@ export const fontOptions = [
   { id: 'sarala', label: 'Sarala', family: 'Sarala' },
   { id: 'ysabeau-office', label: 'Ysabeau Office', family: '"Ysabeau Office"' },
   { id: 'sn-pro', label: 'SN Pro', family: '"SN Pro"' },
-  { id: 'google-sans', label: 'Google Sans', family: '"Google Sans"' }
+  { id: 'google-sans', label: 'Google Sans', family: '"Google Sans"' },
+  { id: 'open-sans', label: 'Open Sans', family: '"Open Sans"' },
+  { id: 'noto-sans', label: 'Noto Sans', family: '"Noto Sans"' },
+  { id: 'lato', label: 'Lato', family: 'Lato' },
+  { id: 'dm-sans', label: 'DM Sans', family: '"DM Sans"' },
+  { id: 'rubik', label: 'Rubik', family: 'Rubik' },
+  { id: 'outfit', label: 'Outfit', family: 'Outfit' }
 ] as const;
 
 export const colorOptions = [
