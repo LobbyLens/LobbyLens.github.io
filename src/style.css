@@ -53,6 +53,11 @@
 .storage-tile.selected{border-color:var(--color-primary);background:var(--color-primary-soft);color:var(--color-primary-text)}
 .storage-tile:focus-visible,.resident-candidate:focus-visible{outline:3px solid var(--color-primary-focus-ring);outline-offset:2px}
 .review-toggles{margin-top:2px}
+.confirmation-actions{justify-content:space-between}
+.confirmation-cancel{border-color:#b34d46;color:#b34d46}
+.confirmation-cancel:hover{background:#fff1ef}
+.confirmation-scan-again{border-color:var(--color-primary);color:var(--color-primary-text)}
+.confirmation-scan-again:hover{background:var(--color-primary-soft)}
 @media(max-width:700px){.apple-content .page-head{gap:12px}.apple-content .page-head>div{min-width:0}.apple-content .page-head>.button{flex:none}}
 
 .apple-content{max-width:1100px}

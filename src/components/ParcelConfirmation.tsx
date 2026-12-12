@@ -106,6 +106,7 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
     if (!chosen) { setError('Select and confirm a resident before registering.'); return; }
     if (!fields.courier.trim()) { setError('Enter the courier company before registering, or select Unknown courier.'); return; }
     if (storageChoice === 'Other' && !storageLocation.trim()) { setError('Enter the other storage location before registering.'); return; }
+    if (!storageChoice || !storageLocation.trim()) { setError('Select a storage location before registering.'); return; }
     if (duplicate && !duplicateApproved) { setError('Potential duplicate: confirm the duplicate warning before registering.'); return; }
     const corrected = { ...fields, recipientName: fields.recipientName || chosen.fullName, unit: fields.unit || chosen.unit };
     const manualCorrection = source === 'manual' || (Object.keys(corrected) as (keyof ExtractedLabelFields)[]).some(key => key !== 'warnings' && corrected[key] !== original[key]);
@@ -126,7 +127,6 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   }
 
   return <div className="stack">
-    {error && <div className="alert danger" role="alert">{error}</div>}
     <div className="card resident-match" id="resident-match"><div className="card-header"><h2 className="m-0">Resident match</h2><span className={`badge ${match.status === 'verified' ? 'green' : match.status === 'possible' ? 'amber' : 'red'}`}>{match.status.toUpperCase()}</span></div>
       <div className="card-body stack">
         <p className="small muted" style={{ margin: 0 }}>{match.explanation}</p>
@@ -138,14 +138,15 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
         <Field label="Courier company" value={courierChoice} onChange={value => { setCourierChoice(value); edit('courier', value === 'Other' ? '' : value); }} list={[...courierNames, 'Other']}/>
         {courierChoice === 'Other' && <Field label="Other courier company" value={fields.courier} onChange={value => edit('courier', value)}/>}
         {fields.trackingNumber && <div className="small muted">Tracking {fields.trackingNumber}</div>}
-        <fieldset className="storage-field"><legend>Storage location</legend><div className="storage-tiles">{[...storageTiles, 'Other'].map(tile => <button key={tile} className={`storage-tile ${storageChoice === tile ? 'selected' : ''}`} type="button" aria-pressed={storageChoice === tile} onClick={() => { setStorageChoice(tile); setStorageLocation(tile === 'Other' ? '' : tile); }}>{tile}</button>)}</div>
-          {storageChoice === 'Other' && <div className="field"><label htmlFor="storage-other">Other storage location</label><input id="storage-other" className="input" value={storageLocation} onChange={event => setStorageLocation(event.target.value)} placeholder="Enter storage location"/></div>}
+        <fieldset className="storage-field"><legend>Storage location <span className="muted">(required)</span></legend><div className="storage-tiles">{[...storageTiles, 'Other'].map(tile => <button key={tile} className={`storage-tile ${storageChoice === tile ? 'selected' : ''}`} type="button" aria-pressed={storageChoice === tile} onClick={() => { setStorageChoice(tile); setStorageLocation(tile === 'Other' ? '' : tile); setError(''); }}>{tile}</button>)}</div>
+          {storageChoice === 'Other' && <div className="field"><label htmlFor="storage-other">Other storage location</label><input id="storage-other" className="input" value={storageLocation} onChange={event => { setStorageLocation(event.target.value); setError(''); }} placeholder="Enter storage location"/></div>}
         </fieldset>
         <div><button className="button ghost small" type="button" aria-expanded={showNotes} onClick={() => setShowNotes(value => !value)}>{showNotes ? 'Hide notes' : notes ? 'View notes' : 'Add notes'}</button></div>
         {showNotes && <div className="field"><label htmlFor="parcel-notes">Notes</label><textarea id="parcel-notes" className="textarea" value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional parcel notes"/></div>}
         {duplicate && <label className="check alert warning" style={{ margin: 0 }}><input type="checkbox" checked={duplicateApproved} onChange={event => setDuplicateApproved(event.target.checked)}/> Potential duplicate of parcel {duplicate.id.slice(0, 8)}. I reviewed it.</label>}
+        {error && <div className="alert danger" role="alert" style={{ margin: 0 }}>{error}</div>}
         <button className="button primary" disabled={saving || !residentId || (!!duplicate && !duplicateApproved)} onClick={register}><Check size={16}/> {saving ? 'Saving…' : 'Confirm & Register Parcel'}</button>
-        <div className="actions">{actions}<button className="button ghost" onClick={onCancel}>Cancel</button></div>
+        <div className="actions confirmation-actions"><button className="button confirmation-cancel" type="button" onClick={onCancel}>Cancel</button>{actions}</div>
       </div>
     </div>
     <div className="actions review-toggles">
