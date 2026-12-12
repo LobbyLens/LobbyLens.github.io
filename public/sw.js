@@ -1,13 +1,14 @@
 const BASE_PATH = new URL(self.registration.scope).pathname;
-const CACHE_NAME = `lobbylens-static-v7-${BASE_PATH}`;
+const CACHE_NAME = `lobbylens-static-v8-${BASE_PATH}`;
 const APPLE_PAGE = `${BASE_PATH}scan/apple-ocr/index.html`;
+const FONT_CSS = `${BASE_PATH}fonts/fonts.css?v=8`;
 
 async function precacheAppleRoute() {
   const cache = await caches.open(CACHE_NAME);
   const response = await fetch(`${BASE_PATH}asset-manifest.json`, { cache: 'no-store' });
   if (!response.ok) throw new Error('Asset manifest unavailable');
   const manifest = await response.json();
-  const assets = new Set([APPLE_PAGE, `${BASE_PATH}fonts/fonts.css`]);
+  const assets = new Set([APPLE_PAGE, FONT_CSS]);
   const seen = new Set();
   function collect(key) {
     if (seen.has(key)) return;
@@ -40,6 +41,18 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => (await caches.match(request)) || (url.pathname.startsWith(`${BASE_PATH}scan/apple-ocr`) && await caches.match(APPLE_PAGE)) || Response.error()));
+    return;
+  }
+  if (url.pathname === `${BASE_PATH}fonts/fonts.css`) {
+    event.respondWith(fetch(request, { cache: 'no-store' }).then(async response => {
+      if (response.ok) {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
+        } catch { /* A full cache should not block the network response. */ }
+      }
+      return response;
+    }).catch(async () => (await caches.match(request)) || Response.error()));
     return;
   }
   if (url.pathname.startsWith(`${BASE_PATH}assets/`) || url.pathname.startsWith(`${BASE_PATH}fonts/`)) {
