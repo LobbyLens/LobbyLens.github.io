@@ -62,7 +62,7 @@ export function extractFields(text: string, settings: ApplicationSettings, couri
   if (start < 0) { const buildingIndex = lines.findIndex(l => normalizeAddress(l).includes(buildingStreet)); if (buildingIndex >= 0) start = Math.max(0, buildingIndex - 3); }
   const recipientLayout = courier?.recipientLayout ?? (!courier ? implicitThreeLineLayout : undefined);
   const configuredLines = layoutLines(lines, settings, recipientLayout, recipientAnchor);
-  let section = configuredLines || (start >= 0 ? lines.slice(start, start + 7) : lines);
+  let section = configuredLines || (start >= 0 ? lines.slice(start, start + 12) : lines);
   const nextSender = section.findIndex((l, i) => i > 0 && senderAnchor.test(l));
   if (nextSender >= 0) section = section.slice(0, nextSender);
   const recipientLines = section.filter(l => !senderAnchor.test(l));
@@ -70,15 +70,21 @@ export function extractFields(text: string, settings: ApplicationSettings, couri
   const layoutUnit = layoutAddress ? unitFromAddressLine(layoutAddress, settings.validUnits) : '';
   const addressLine = layoutAddress || recipientLines.find(l => normalizeAddress(l).includes(buildingStreet)) || recipientLines.find(l => streetPattern.test(l)) || '';
   const street = withoutUnitPrefix(addressLine, layoutUnit).match(streetPattern)?.[0] || '';
+  const addressIndex = recipientLines.indexOf(addressLine);
+  const addressMatchesBuilding = normalizeAddress(addressLine).includes(buildingStreet);
+  const standaloneUnit = addressMatchesBuilding
+    ? recipientLines[addressIndex + 1]?.match(/^(?:UNIT|APT|APARTMENT|SUITE|STE|#)?\s*([A-Z]?\d{1,5}[A-Z]?)$/i)?.[1].toUpperCase() || '' : '';
   const unitSource = recipientLines.join('\n');
   const candidates = unitPatterns.flatMap(p => [...unitSource.matchAll(new RegExp(p.source, 'gi'))].map(m => m[1].toUpperCase()));
-  const unit = layoutUnit || candidates.find(u => settings.validUnits.includes(u)) || candidates[0] || '';
+  const unit = layoutUnit || candidates.find(u => settings.validUnits.includes(u)) || (settings.validUnits.includes(standaloneUnit) ? standaloneUnit : '') || candidates[0] || '';
   const layoutPostalCity = configuredLines?.[recipientLayout!.postalCityLine - 1] || '';
   const postalMatch = (layoutPostalCity || recipientLines.join(' ')).match(postal);
   const postalCode = postalMatch ? `${postalMatch[1].toUpperCase()} ${postalMatch[2].toUpperCase()}` : '';
   const anchorLine = start >= 0 ? lines[start].replace(recipientAnchor, '$1').trim() : '';
   const configuredName = configuredLines?.[recipientLayout!.nameLine - 1] || '';
-  const likelyName = configuredName || (anchorLine && !streetPattern.test(anchorLine) ? anchorLine : recipientLines.find((l, i) => i < 4 && l !== lines[start] && !streetPattern.test(l) && !ignored.test(l) && !unitPatterns[0].test(l) && /^[A-Z ,.'-]{3,}$/i.test(l)) || '');
+  const nearAddressName = addressMatchesBuilding && addressIndex > 0 ? recipientLines.slice(Math.max(0, addressIndex - 5), addressIndex).reverse().find(l =>
+    /^[\p{L}][\p{L}.'’-]*(?:\s+[\p{L}][\p{L}.'’-]*){1,5}$/u.test(l) && !ignored.test(l) && !recipientAnchor.test(l)) : '';
+  const likelyName = configuredName || (anchorLine && !streetPattern.test(anchorLine) ? anchorLine : nearAddressName || recipientLines.find((l, i) => i < 4 && l !== lines[start] && !streetPattern.test(l) && !ignored.test(l) && !unitPatterns[0].test(l) && /^[A-Z ,.'-]{3,}$/i.test(l)) || '');
   const recipientName = likelyName.replace(/\b(?:UNIT|APT|SUITE|STE)\b.*$/i, '').trim();
   const trackingLine = lines.find(l => /TRACKING|TRACK #|TRK|WAYBILL/i.test(l)) || '';
   let trackingNumber = '';

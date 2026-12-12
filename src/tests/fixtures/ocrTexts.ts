@@ -76,3 +76,54 @@ a # 5 ah ATS
 9 CNEL ARE -
 rr’ © EC 9 fad To PY (0 ad. / SliepuUn pie ‘oe
 At per`;
+
+export const icsCourierStandaloneUnit = `ICS COURIER
+M5VON7
+12345
+ision Inc. er Ave.
+• ON M8Z4X6
+To:
+Contact:
+Tel.:
+(585) 385-6810
+Kirean Neath
+525 Adelaide Street West
+1527
+Toronto
+12/ 9/2026
+1
+ce:
+Weight(Kg): .06
+M5V ON7
+50`;
+
+export const fleetOpticsStandaloneUnit = `EBZODEELODLNOS
+LLL -0
+BEl
+69:00 11/Z1
+81S9LLXO
+ROM
+DI
+DSV SOLUTIONS ING.
+8590 AIRPORT RD
+BRAMPTON, ON LOT БA3
+TO
+JULIE TOTH
+525 ADELAIDE ST W
+216
+TORONTO, ON
+M5V 0N7
+CUSTOMER PO#
+OUR ORDER # 515972279
+SPECIAL INSTRUCTIONS INSTRUCTIONS SPECIALES
+SEPHORA
+FleetOptics
+NEXT DAY
+M5V
+TOR
+PRO # SON10013340283
+Plece
+1
+0f
+1
+D8Q -v4.08-CarO-ZP2-1.02`;

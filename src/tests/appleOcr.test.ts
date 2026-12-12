@@ -4,6 +4,7 @@ import { defaultCouriers } from '../config/couriers/defaults';
 import { defaultSettings } from '../config/building';
 import { demoResidents } from '../data/residents';
 import { analyzeLabelText } from '../services/labelAnalysis';
+import { fleetOpticsStandaloneUnit, icsCourierStandaloneUnit } from './fixtures/ocrTexts';
 
 describe('Apple Shortcuts raw text analysis', () => {
   it('launches the LobbyLens shortcut', () => expect(APPLE_SHORTCUT_URL).toBe('shortcuts://run-shortcut?name=LobbyLens'));
@@ -41,5 +42,27 @@ describe('Apple Shortcuts raw text analysis', () => {
     expect(result.fields.unit).toBe('335');
     expect(result.fields.warnings).toEqual([]);
     expect(result.residentMatch.status).toBe('verified');
+  });
+  it('finds Kirean after contact lines and a standalone unit', () => {
+    const result = analyzeLabelText(icsCourierStandaloneUnit, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.recipientName).toBe('Kirean Neath');
+    expect(result.fields.unit).toBe('1527');
+    expect(result.fields.street).toBe('525 Adelaide Street West');
+    expect(result.fields.city).toBe('Toronto');
+    expect(result.residentMatch.status).toBe('verified');
+    expect(result.residentMatch.suggested?.fullName).toBe('Kirean Neath');
+  });
+  it('keeps Julie matched when the unit follows the street on its own line', () => {
+    const result = analyzeLabelText(fleetOpticsStandaloneUnit, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.recipientName).toBe('JULIE TOTH');
+    expect(result.fields.unit).toBe('216');
+    expect(result.residentMatch.status).toBe('verified');
+    expect(result.residentMatch.suggested?.fullName).toBe('Julie Toth');
+  });
+  it('does not treat an unrelated number after the street as a unit', () => {
+    const raw = 'TO\nKirean Neath\n525 Adelaide St W\n12345\nToronto ON M5V 0N7';
+    const result = analyzeLabelText(raw, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.unit).toBe('');
+    expect(result.residentMatch.status).not.toBe('verified');
   });
 });
