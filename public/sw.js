@@ -1,5 +1,5 @@
 const BASE_PATH = new URL(self.registration.scope).pathname;
-const CACHE_NAME = `lobbylens-static-v4-${BASE_PATH}`;
+const CACHE_NAME = `lobbylens-static-v5-${BASE_PATH}`;
 const APPLE_PAGE = `${BASE_PATH}scan/apple-ocr/index.html`;
 
 async function precacheAppleRoute() {
