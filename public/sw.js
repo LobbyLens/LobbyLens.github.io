@@ -1,14 +1,14 @@
 const BASE_PATH = new URL(self.registration.scope).pathname;
-const CACHE_NAME = `lobbylens-static-v8-${BASE_PATH}`;
+const CACHE_NAME = `lobbylens-static-v9-${BASE_PATH}`;
 const APPLE_PAGE = `${BASE_PATH}scan/apple-ocr/index.html`;
-const FONT_CSS = `${BASE_PATH}fonts/fonts.css?v=8`;
+const FONT_CSS = `${BASE_PATH}fonts/fonts.css?v=9`;
 
 async function precacheAppleRoute() {
   const cache = await caches.open(CACHE_NAME);
   const response = await fetch(`${BASE_PATH}asset-manifest.json`, { cache: 'no-store' });
   if (!response.ok) throw new Error('Asset manifest unavailable');
   const manifest = await response.json();
-  const assets = new Set([APPLE_PAGE, FONT_CSS]);
+  const assets = new Set([APPLE_PAGE, FONT_CSS, `${BASE_PATH}fonts/google-sans-latin-wght-normal.woff2`, `${BASE_PATH}fonts/google-sans-latin-ext-wght-normal.woff2`]);
   const seen = new Set();
   function collect(key) {
     if (seen.has(key)) return;

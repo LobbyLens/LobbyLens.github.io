@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Boxes, Camera, ClipboardList, LayoutDashboard, Settings2, SlidersHorizontal, Users, Menu, X } from 'lucide-react';
+import { PackageSearch, Camera, ClipboardList, LayoutDashboard, Settings2, SlidersHorizontal, Users, Menu, X } from 'lucide-react';
 import { APP_NAME } from './config/app';
 import { storage } from './services/storage';
 import type { ApplicationSettings, CourierConfig, OCRTestResult, Parcel, Resident } from './types';
@@ -37,7 +37,7 @@ export default function App() {
   function navigate(next: Page) { setPage(next); setMenu(false); setMessage(''); window.scrollTo(0, 0); }
   return <div className="app-shell">
     <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
-      <div className="brand"><span className="brand-mark"><Boxes size={21}/></span><span><strong>{APP_NAME}</strong><small>Concierge workspace</small></span><button className="icon-button mobile-only ml-auto" aria-label="Close menu" onClick={() => setMenu(false)}><X size={19}/></button></div>
+      <div className="brand"><span className="brand-mark"><PackageSearch size={21}/></span><span><strong>{APP_NAME}</strong><small>Concierge workspace</small></span><button className="icon-button mobile-only ml-auto" aria-label="Close menu" onClick={() => setMenu(false)}><X size={19}/></button></div>
       <nav aria-label="Main navigation">{navigation.map(item => <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)}><item.icon size={18}/><span>{item.label}</span></button>)}</nav>
       <div className="sidebar-foot"><span className="status-dot"/> Local pilot <small>Data stays in this browser</small></div>
     </aside>
