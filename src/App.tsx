@@ -37,6 +37,7 @@ export default function App({ renderAppleRoute }: { renderAppleRoute?: (onCancel
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+  useEffect(() => { document.title = page === 'apple-ocr' ? `Apple OCR · ${APP_NAME}` : APP_NAME; }, [page]);
   async function update<K extends keyof AppData>(key: K, value: AppData[K]) {
     try {
       if (key === 'settings') await storage.saveSettings(value as ApplicationSettings);
