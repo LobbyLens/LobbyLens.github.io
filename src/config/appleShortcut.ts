@@ -1,4 +1,4 @@
-export const APPLE_SHORTCUT_URL = 'shortcuts://run-shortcut?name=Scan%20Parcel';
+export const APPLE_SHORTCUT_URL = 'shortcuts://run-shortcut?name=LobbyLens';
 export const APPLE_OCR_PATH = `${import.meta.env.BASE_URL}scan/apple-ocr`;
 
 export function textFromShortcutHash(hash: string): string | null {

@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { AppData } from '../App';
 import type { ExtractedLabelFields, Parcel } from '../types';
 import { matchResident } from '../services/residentMatching';
@@ -10,6 +10,7 @@ export interface ConfirmationDraft {
   fields: ExtractedLabelFields;
   residentId: string;
   residentSearch: string;
+  courierChoice?: string;
   storageLocation: string;
   storageChoice?: string;
   notes: string;
@@ -19,6 +20,7 @@ export interface ConfirmationDraft {
 type IntakeData = Pick<AppData, 'settings' | 'couriers' | 'residents' | 'parcels'>;
 type Source = NonNullable<Parcel['ocrSource']>;
 const storageTiles = ['B1', 'B2', 'B3', 'CB', 'BW', 'GN', 'PH'] as const;
+const residentLabel = (resident: AppData['residents'][number]) => `${resident.fullName} · Unit ${resident.unit}`;
 
 export function ParcelConfirmation({ data, original, rawText, source, ocrProcessingMs = 0, image, initialDraft, onDraftChange, saveParcels, onRegistered, notify, actions, onCancel }: {
   data: IntakeData;
@@ -40,7 +42,15 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
     const initialMatch = matchResident(original, data.residents, data.settings);
     return initialMatch.status === 'verified' ? initialMatch.suggested?.id || '' : '';
   })());
-  const [residentSearch, setResidentSearch] = useState(initialDraft?.residentSearch || '');
+  const [residentSearch, setResidentSearch] = useState(() => {
+    const selected = data.residents.find(resident => resident.id === residentId);
+    return selected ? residentLabel(selected) : initialDraft?.residentSearch || '';
+  });
+  const [residentOptionsOpen, setResidentOptionsOpen] = useState(false);
+  const residentPickerRef = useRef<HTMLDivElement>(null);
+  const residentOptionsRef = useRef<HTMLDivElement>(null);
+  const courierNames = ['Unknown courier', ...data.couriers.map(courier => courier.displayName)];
+  const [courierChoice, setCourierChoice] = useState(initialDraft?.courierChoice || (courierNames.includes(fields.courier) ? fields.courier : fields.courier ? 'Other' : 'Unknown courier'));
   const [storageLocation, setStorageLocation] = useState(initialDraft?.storageLocation || '');
   const [storageChoice, setStorageChoice] = useState(initialDraft?.storageChoice || (storageTiles.some(tile => tile === initialDraft?.storageLocation) ? initialDraft?.storageLocation || '' : initialDraft?.storageLocation ? 'Other' : ''));
   const [notes, setNotes] = useState(initialDraft?.notes || '');
@@ -52,18 +62,41 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   const [error, setError] = useState('');
   const match = matchResident(fields, data.residents, data.settings);
   const chosen = data.residents.find(resident => resident.id === residentId);
+  const residentQuery = residentId ? '' : residentSearch.trim().toLowerCase();
+  const residentOptions = data.residents.filter(resident => resident.active && `${resident.fullName} ${resident.unit}`.toLowerCase().includes(residentQuery));
   const duplicate = potentialDuplicate(data.parcels, fields.courier, fields.trackingNumber);
 
   useEffect(() => {
-    onDraftChange?.({ fields, residentId, residentSearch, storageLocation, storageChoice, notes, duplicateApproved });
-  }, [fields, residentId, residentSearch, storageLocation, storageChoice, notes, duplicateApproved]);
+    onDraftChange?.({ fields, residentId, residentSearch, courierChoice, storageLocation, storageChoice, notes, duplicateApproved });
+  }, [fields, residentId, residentSearch, courierChoice, storageLocation, storageChoice, notes, duplicateApproved]);
+
+  useEffect(() => {
+    function closePicker(event: Event) {
+      if (!residentPickerRef.current?.contains(event.target as Node)) setResidentOptionsOpen(false);
+    }
+    document.addEventListener('pointerdown', closePicker);
+    document.addEventListener('focusin', closePicker);
+    return () => {
+      document.removeEventListener('pointerdown', closePicker);
+      document.removeEventListener('focusin', closePicker);
+    };
+  }, []);
+
+  function selectResident(resident: AppData['residents'][number]) {
+    setResidentId(resident.id);
+    setResidentSearch(residentLabel(resident));
+    setResidentOptionsOpen(false);
+    setError('');
+  }
 
   function edit(key: keyof ExtractedLabelFields, value: string) {
     const next = { ...fields, [key]: value };
     setFields(next);
     if (['recipientName', 'unit', 'street', 'postalCode', 'city', 'province'].includes(key)) {
       const updated = matchResident(next, data.residents, data.settings);
-      setResidentId(updated.status === 'verified' ? updated.suggested?.id || '' : '');
+      const verified = updated.status === 'verified' ? updated.suggested : null;
+      setResidentId(verified?.id || '');
+      setResidentSearch(verified ? residentLabel(verified) : '');
     }
     setDuplicateApproved(false);
   }
@@ -71,6 +104,7 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   async function register() {
     if (saving) return;
     if (!chosen) { setError('Select and confirm a resident before registering.'); return; }
+    if (!fields.courier.trim()) { setError('Enter the courier company before registering, or select Unknown courier.'); return; }
     if (storageChoice === 'Other' && !storageLocation.trim()) { setError('Enter the other storage location before registering.'); return; }
     if (duplicate && !duplicateApproved) { setError('Potential duplicate: confirm the duplicate warning before registering.'); return; }
     const corrected = { ...fields, recipientName: fields.recipientName || chosen.fullName, unit: fields.unit || chosen.unit };
@@ -93,13 +127,13 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
 
   return <div className="stack">
     {error && <div className="alert danger" role="alert">{error}</div>}
-    <div className="card"><div className="card-header"><h2 className="m-0">Resident match</h2><span className={`badge ${match.status === 'verified' ? 'green' : match.status === 'possible' ? 'amber' : 'red'}`}>{match.status.toUpperCase()}</span></div>
+    <div className="card resident-match" id="resident-match"><div className="card-header"><h2 className="m-0">Resident match</h2><span className={`badge ${match.status === 'verified' ? 'green' : match.status === 'possible' ? 'amber' : 'red'}`}>{match.status.toUpperCase()}</span></div>
       <div className="card-body stack">
         <p className="small muted" style={{ margin: 0 }}>{match.explanation}</p>
         {match.conflicts.length > 0 && <div className="alert danger" style={{ margin: 0 }}>{match.conflicts.join(' · ')}</div>}
-        {match.candidates.length > 0 && <div className="stack" style={{ gap: 6 }}>{match.candidates.map(candidate => <button key={candidate.resident.id} type="button" aria-pressed={residentId === candidate.resident.id} className={`button resident-candidate ${residentId === candidate.resident.id ? 'selected' : ''}`} onClick={() => { setResidentSearch(''); setResidentId(candidate.resident.id); }}><span>{candidate.resident.fullName} · Unit {candidate.resident.unit}</span><span className="small muted">{candidate.evidence.join(', ')}</span></button>)}</div>}
-        <div className="field"><label htmlFor="resident-search">Search and confirm resident</label><input id="resident-search" className="input" placeholder="Name or unit" value={residentSearch} onChange={event => { const next = event.target.value; setResidentSearch(next); if (chosen && !`${chosen.fullName} ${chosen.unit}`.toLowerCase().includes(next.toLowerCase())) setResidentId(''); }}/>
-          <select className="select" aria-label="Confirmed resident" value={residentId} onChange={event => setResidentId(event.target.value)}><option value="">Select a resident…</option>{data.residents.filter(resident => resident.active && `${resident.fullName} ${resident.unit}`.toLowerCase().includes(residentSearch.toLowerCase())).map(resident => <option key={resident.id} value={resident.id}>{resident.fullName} · Unit {resident.unit}</option>)}</select>
+        {match.candidates.length > 0 && <div className="stack" style={{ gap: 6 }}>{match.candidates.map(candidate => <button key={candidate.resident.id} type="button" aria-pressed={residentId === candidate.resident.id} className={`button resident-candidate ${residentId === candidate.resident.id ? 'selected' : ''}`} onClick={() => selectResident(candidate.resident)}><span>{residentLabel(candidate.resident)}</span><span className="small muted">{candidate.evidence.join(', ')}</span></button>)}</div>}
+        <div className="field resident-picker" ref={residentPickerRef}><label htmlFor="resident-search">Search and confirm resident</label><div className="resident-picker-input"><input id="resident-search" className="input" role="combobox" aria-autocomplete="list" aria-expanded={residentOptionsOpen} aria-controls="resident-options" placeholder="Search by name or unit" value={residentSearch} onFocus={event => { setResidentOptionsOpen(true); if (residentId) event.currentTarget.select(); }} onChange={event => { setResidentSearch(event.target.value); setResidentId(''); setResidentOptionsOpen(true); }} onKeyDown={event => { if (event.key === 'Escape') setResidentOptionsOpen(false); if (event.key === 'ArrowDown' && residentOptionsOpen) { event.preventDefault(); residentOptionsRef.current?.querySelector('button')?.focus(); } if (event.key === 'Enter' && residentOptionsOpen && residentOptions.length === 1) { event.preventDefault(); selectResident(residentOptions[0]); } }}/><ChevronDown size={16} aria-hidden="true"/></div>
+          {residentOptionsOpen && <div className="resident-options" id="resident-options" role="listbox" ref={residentOptionsRef}>{residentOptions.length ? residentOptions.map(resident => <button key={resident.id} type="button" role="option" aria-selected={resident.id === residentId} className="resident-option" onClick={() => selectResident(resident)}>{residentLabel(resident)}</button>) : <div className="resident-option-empty">No residents found</div>}</div>}
         </div>
         <div className="small muted">{fields.courier}{fields.trackingNumber ? ` · Tracking ${fields.trackingNumber}` : ''}</div>
         <fieldset className="storage-field"><legend>Storage location</legend><div className="storage-tiles">{[...storageTiles, 'Other'].map(tile => <button key={tile} className={`storage-tile ${storageChoice === tile ? 'selected' : ''}`} type="button" aria-pressed={storageChoice === tile} onClick={() => { setStorageChoice(tile); setStorageLocation(tile === 'Other' ? '' : tile); }}>{tile}</button>)}</div>
@@ -121,7 +155,8 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
       <div className="card-body stack">
         {fields.warnings.map(warning => <div className="alert warning" key={warning} style={{ marginBottom: 0 }}>{warning}</div>)}
         <div className="field-grid">
-          <Field label="Courier" value={fields.courier} onChange={value => edit('courier', value)} list={['Unknown courier', ...data.couriers.map(c => c.displayName)]}/>
+          <Field label="Courier" value={courierChoice} onChange={value => { setCourierChoice(value); edit('courier', value === 'Other' ? '' : value); }} list={[...courierNames, 'Other']}/>
+          {courierChoice === 'Other' && <Field label="Other courier company" value={fields.courier} onChange={value => edit('courier', value)}/>}
           <Field label="Tracking number" value={fields.trackingNumber} onChange={value => edit('trackingNumber', value)}/>
           <Field label="Recipient name" value={fields.recipientName} onChange={value => edit('recipientName', value)}/>
           <Field label="Unit" value={fields.unit} onChange={value => edit('unit', value)}/>

@@ -28,7 +28,7 @@ The default directory contains Venkata Aathee and the ten supplied residents. Th
 
 ## Apple Shortcuts OCR
 
-On iPhone, **Scan Parcel → Scan with Apple OCR** opens the installed `Scan Parcel` shortcut using `shortcuts://run-shortcut?name=Scan%20Parcel`. Configure that shortcut to photograph the label and extract its text with Apple OCR. The shortcut itself is configured in the Shortcuts app; this repository does not install it.
+On iPhone, **Scan Parcel → Scan with Apple OCR** opens the installed `LobbyLens` shortcut using `shortcuts://run-shortcut?name=LobbyLens`. Rename the shortcut to **LobbyLens** in the Shortcuts app, and configure it to photograph the label and extract its text with Apple OCR. This repository does not install it.
 
 To return the text automatically, replace the shortcut's final bare **Open URLs** address with these actions after text recognition:
 
@@ -44,7 +44,7 @@ The Apple OCR URL has its own JavaScript entry for direct navigation but renders
 
 ## Workflow
 
-From the dashboard, **Scan Parcel** launches the `Scan Parcel` iPhone Shortcut directly. The shortcut photographs the label, recognizes its text and opens `/scan/apple-ocr/` with the encoded text in the URL fragment. LobbyLens immediately extracts the fields, validates the building and matches a resident. Resident match appears first; **View OCR text** and **View extracted details** reveal the supporting sections below it. Storage is selected from B1, B2, B3, CB, BW, GN, PH or a typed **Other** location. Notes appear only when requested. Potential duplicate tracking numbers require an additional acknowledgment. The parcel then appears in the register and dashboard. Notifications are only simulated.
+From the dashboard, **Scan Parcel** launches the `LobbyLens` iPhone Shortcut directly. The shortcut photographs the label, recognizes its text and opens `/scan/apple-ocr/` with the encoded text in the URL fragment. LobbyLens immediately extracts the fields, validates the building and matches a resident, then scrolls to Resident match. A single search field lets you choose a resident by name or unit. **View OCR text** and **View extracted details** reveal the supporting sections below it, including a courier dropdown with Unknown courier and Other choices. Storage is selected from B1, B2, B3, CB, BW, GN, PH or a typed **Other** location. Notes appear only when requested. Potential duplicate tracking numbers require an additional acknowledgment. The parcel then appears in the register and dashboard. Notifications are only simulated.
 
 The browser Tesseract scan page and OCR Lab are temporarily disconnected. Their source remains in `ScanBrowserOCR.tsx`, `OCRLab.tsx`, `src/services/ocr` and `src/services/imageProcessing` for a later restore. The production bundle check rejects these modules if they become reachable.
 

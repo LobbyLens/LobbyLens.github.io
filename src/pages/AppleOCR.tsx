@@ -61,6 +61,12 @@ export function AppleOCRPage({ onCancel }: { onCancel: () => void }) {
 
   useEffect(() => { persistSnapshot(snapshotRef.current); }, [stage, rawText, original, draft, registered]);
 
+  useEffect(() => {
+    if (stage !== 'results' || !original || !data) return;
+    const frame = requestAnimationFrame(() => document.getElementById('resident-match')?.scrollIntoView({ block: 'start', behavior: 'auto' }));
+    return () => cancelAnimationFrame(frame);
+  }, [stage, original, data, scanKey]);
+
   async function extractText(text: string) {
     const generation = ++scanGeneration.current;
     const raw = text.trim();
@@ -142,16 +148,16 @@ export function AppleOCRPage({ onCancel }: { onCancel: () => void }) {
   return <div className="apple-content">
       {error && stage !== 'source' && <div className="alert danger" role="alert">{error}</div>}
       {message && <div className="alert success" role="status">{message}</div>}
-      <div className="page-head"><div><div className="eyebrow">Parcel intake</div><h1>Apple OCR parcel scan</h1><p>Receive label text from the Scan Parcel shortcut, then confirm the extracted details.</p></div><button className="button" onClick={cancel}>Cancel</button></div>
+      <div className="page-head"><div><div className="eyebrow">Parcel intake</div><h1>Apple OCR parcel scan</h1><p>Receive label text from the LobbyLens shortcut, then confirm the extracted details.</p></div><button className="button" onClick={cancel}>Cancel</button></div>
       <div className="scan-steps"><span className={stage === 'source' ? 'current' : ''}>1 · Receive text</span><b>›</b><span className={stage === 'results' ? 'current' : ''}>2 · Review details</span><b>›</b><span className={stage === 'done' ? 'current' : ''}>3 · Registered</span></div>
       {stage === 'source' && <div className="card apple-ocr-entry"><div className="card-header"><h2 className="m-0">Text from Apple OCR</h2><span className="badge blue">SHORTCUTS</span></div><div className="card-body stack">
         <p className="muted small" style={{ margin: 0 }}>When the shortcut includes recognized text in its return link, extraction starts as soon as this page opens. If your shortcut only copies text, use Paste &amp; Extract.</p>
         {!window.isSecureContext && <div className="alert warning" style={{ margin: 0 }}>This HTTP address cannot read the clipboard automatically. Tap the text box and use Paste, or open the app over HTTPS.</div>}
         <button className="button primary apple-ocr-paste" type="button" onClick={pasteAndExtract}>Paste &amp; Extract</button>
         {error && <div className="alert danger" role="alert" style={{ margin: 0 }}>{error}</div>}
-        <div className="callout apple-ocr-handoff"><strong>Set up automatic return once in Scan Parcel</strong><ol><li>After Apple’s text recognition, add <strong>URL Encode</strong> using the <strong>Recognized Text</strong> result.</li><li>In a <strong>Text</strong> action, enter the prefix below and insert the <strong>URL Encoded Text</strong> variable immediately after the equals sign.</li><li>Pass that Text result to <strong>Open URLs</strong>. The page will extract it without a paste tap.</li></ol><code className="apple-ocr-url">{automaticReturnPrefix}</code></div>
+        <div className="callout apple-ocr-handoff"><strong>Set up automatic return once in LobbyLens</strong><ol><li>After Apple’s text recognition, add <strong>URL Encode</strong> using the <strong>Recognized Text</strong> result.</li><li>In a <strong>Text</strong> action, enter the prefix below and insert the <strong>URL Encoded Text</strong> variable immediately after the equals sign.</li><li>Pass that Text result to <strong>Open URLs</strong>. The page will extract it without a paste tap.</li></ol><code className="apple-ocr-url">{automaticReturnPrefix}</code></div>
         <div className="field"><label htmlFor="apple-ocr-text">Paste OCR text manually if clipboard access is unavailable</label><textarea id="apple-ocr-text" ref={textRef} className="input apple-ocr-textarea" value={rawText} onChange={event => setRawText(event.target.value)} onPaste={event => { const pasted = event.clipboardData?.getData('text/plain') || ''; if (pasted.trim()) { event.preventDefault(); void extractText(pasted); } }} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Paste the label text here, with one line per printed line"/></div>
-        <div className="actions"><button className="button" type="button" onClick={() => void extractText(rawText)}>Extract typed text</button><a className="button ghost" href={APPLE_SHORTCUT_URL}>Launch Scan Parcel shortcut</a></div>
+        <div className="actions"><button className="button" type="button" onClick={() => void extractText(rawText)}>Extract typed text</button><a className="button ghost" href={APPLE_SHORTCUT_URL}>Launch LobbyLens shortcut</a></div>
         <p className="small muted" style={{ margin: 0 }}>The label text stays in the URL fragment and is removed from the address bar after arrival. Shortcut return page: <code className="apple-ocr-url">{returnUrl}</code></p>
       </div></div>}
       {stage === 'results' && original && (data ? <ParcelConfirmation key={scanKey} data={data} original={original} rawText={rawText} initialDraft={draft} onDraftChange={setDraft} source="apple-shortcuts" saveParcels={saveParcels} onRegistered={parcel => { setRegistered(parcel); setStage('done'); }} notify={setMessage} onCancel={cancel}/> : <div className="card p-8">Opening local workspace…</div>)}

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { textFromShortcutHash } from '../config/appleShortcut';
+import { APPLE_SHORTCUT_URL, textFromShortcutHash } from '../config/appleShortcut';
 import { defaultCouriers } from '../config/couriers/defaults';
 import { defaultSettings } from '../config/building';
 import { demoResidents } from '../data/residents';
 import { analyzeLabelText } from '../services/labelAnalysis';
 
 describe('Apple Shortcuts raw text analysis', () => {
+  it('launches the LobbyLens shortcut', () => expect(APPLE_SHORTCUT_URL).toBe('shortcuts://run-shortcut?name=LobbyLens'));
   it('decodes multiline shortcut text from a URL fragment', () => {
     const raw = 'Venkata Aathee\n11-99 Bellevue Avenue\nM5T 2N8 Toronto\nTracking A+B & C#7';
     expect(textFromShortcutHash(`#ocr=${encodeURIComponent(raw)}`)).toBe(raw);
