@@ -72,4 +72,5 @@ input[type="date"]{min-width:0;max-width:100%}
 .parcel-card-details{min-height:44px}
 .resident-mobile-card{gap:9px}
 .resident-mobile-actions .button{flex:1;min-height:44px}
-@media(max-width:700px){.mobile-cards .detail-row strong{min-width:0;overflow-wrap:anywhere}.parcel-detail-grid,.resident-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.resident-alias-field{grid-column:1/-1}}
+@media(max-width:700px){.mobile-cards .detail-row strong{min-width:0;overflow-wrap:anywhere}.field-grid.three.parcel-detail-grid,.field-grid.three.resident-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.resident-alias-field{grid-column:1/-1}}
+@media(max-width:360px){.field-grid.three.parcel-detail-grid,.field-grid.three.resident-editor-grid{grid-template-columns:minmax(0,1fr)}}
