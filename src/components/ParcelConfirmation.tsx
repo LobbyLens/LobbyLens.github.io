@@ -135,7 +135,9 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
         <div className="field resident-picker" ref={residentPickerRef}><label htmlFor="resident-search">Search and confirm resident</label><div className="resident-picker-input"><input id="resident-search" className="input" role="combobox" aria-autocomplete="list" aria-expanded={residentOptionsOpen} aria-controls="resident-options" placeholder="Search by name or unit" value={residentSearch} onFocus={event => { setResidentOptionsOpen(true); if (residentId) event.currentTarget.select(); }} onChange={event => { setResidentSearch(event.target.value); setResidentId(''); setResidentOptionsOpen(true); }} onKeyDown={event => { if (event.key === 'Escape') setResidentOptionsOpen(false); if (event.key === 'ArrowDown' && residentOptionsOpen) { event.preventDefault(); residentOptionsRef.current?.querySelector('button')?.focus(); } if (event.key === 'Enter' && residentOptionsOpen && residentOptions.length === 1) { event.preventDefault(); selectResident(residentOptions[0]); } }}/><ChevronDown size={16} aria-hidden="true"/></div>
           {residentOptionsOpen && <div className="resident-options" id="resident-options" role="listbox" ref={residentOptionsRef}>{residentOptions.length ? residentOptions.map(resident => <button key={resident.id} type="button" role="option" aria-selected={resident.id === residentId} className="resident-option" onClick={() => selectResident(resident)}>{residentLabel(resident)}</button>) : <div className="resident-option-empty">No residents found</div>}</div>}
         </div>
-        <div className="small muted">{fields.courier}{fields.trackingNumber ? ` · Tracking ${fields.trackingNumber}` : ''}</div>
+        <Field label="Courier company" value={courierChoice} onChange={value => { setCourierChoice(value); edit('courier', value === 'Other' ? '' : value); }} list={[...courierNames, 'Other']}/>
+        {courierChoice === 'Other' && <Field label="Other courier company" value={fields.courier} onChange={value => edit('courier', value)}/>}
+        {fields.trackingNumber && <div className="small muted">Tracking {fields.trackingNumber}</div>}
         <fieldset className="storage-field"><legend>Storage location</legend><div className="storage-tiles">{[...storageTiles, 'Other'].map(tile => <button key={tile} className={`storage-tile ${storageChoice === tile ? 'selected' : ''}`} type="button" aria-pressed={storageChoice === tile} onClick={() => { setStorageChoice(tile); setStorageLocation(tile === 'Other' ? '' : tile); }}>{tile}</button>)}</div>
           {storageChoice === 'Other' && <div className="field"><label htmlFor="storage-other">Other storage location</label><input id="storage-other" className="input" value={storageLocation} onChange={event => setStorageLocation(event.target.value)} placeholder="Enter storage location"/></div>}
         </fieldset>
@@ -155,8 +157,6 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
       <div className="card-body stack">
         {fields.warnings.map(warning => <div className="alert warning" key={warning} style={{ marginBottom: 0 }}>{warning}</div>)}
         <div className="field-grid">
-          <Field label="Courier" value={courierChoice} onChange={value => { setCourierChoice(value); edit('courier', value === 'Other' ? '' : value); }} list={[...courierNames, 'Other']}/>
-          {courierChoice === 'Other' && <Field label="Other courier company" value={fields.courier} onChange={value => edit('courier', value)}/>}
           <Field label="Tracking number" value={fields.trackingNumber} onChange={value => edit('trackingNumber', value)}/>
           <Field label="Recipient name" value={fields.recipientName} onChange={value => edit('recipientName', value)}/>
           <Field label="Unit" value={fields.unit} onChange={value => edit('unit', value)}/>
