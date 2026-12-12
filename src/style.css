@@ -58,3 +58,18 @@
 .apple-content{max-width:1100px}
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea{font-size:16px}
+
+input[type="date"]{min-width:0;max-width:100%}
+.app-dialog{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:12px;background:#fff;box-shadow:0 20px 60px #142b3340;overflow:hidden}
+.app-dialog::backdrop{background:#142b3380}
+.app-dialog-card{display:flex;flex-direction:column;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);border:0;box-shadow:none}
+.app-dialog-card .card-header{flex:none}
+.app-dialog-card .card-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.app-dialog .detail-list{min-width:0}
+.app-dialog .detail-list strong{overflow-wrap:anywhere}
+.parcel-card-meta{display:grid;gap:3px;min-width:0;margin:7px 0 15px;overflow-wrap:anywhere}
+.parcel-card-identifiers{display:flex;flex-wrap:wrap;gap:0 5px;min-width:0}
+.parcel-card-details{min-height:44px}
+.resident-mobile-card{gap:9px}
+.resident-mobile-actions .button{flex:1;min-height:44px}
+@media(max-width:700px){.mobile-cards .detail-row strong{min-width:0;overflow-wrap:anywhere}.parcel-detail-grid,.resident-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.resident-alias-field{grid-column:1/-1}}
