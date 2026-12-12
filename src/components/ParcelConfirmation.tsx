@@ -5,6 +5,7 @@ import type { ExtractedLabelFields, Parcel } from '../types';
 import { matchResident } from '../services/residentMatching';
 import { potentialDuplicate } from '../services/parcelManagement';
 import { newId } from '../utils/id';
+import { storageTiles } from '../config/storageLocations';
 
 export interface ConfirmationDraft {
   fields: ExtractedLabelFields;
@@ -19,7 +20,6 @@ export interface ConfirmationDraft {
 
 type IntakeData = Pick<AppData, 'settings' | 'couriers' | 'residents' | 'parcels'>;
 type Source = NonNullable<Parcel['ocrSource']>;
-const storageTiles = ['B1', 'B2', 'B3', 'CB', 'BW', 'GN', 'PH'] as const;
 const residentLabel = (resident: AppData['residents'][number]) => `${resident.fullName} · Unit ${resident.unit}`;
 
 export function ParcelConfirmation({ data, original, rawText, source, ocrProcessingMs = 0, image, initialDraft, onDraftChange, saveParcels, onRegistered, notify, actions, onCancel }: {

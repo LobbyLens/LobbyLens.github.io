@@ -9,6 +9,7 @@ import { classifyCourier, safeRegex, validateCouriers } from '../services/courie
 import { storage } from '../services/storage';
 import { APPLE_SHORTCUT_URL } from '../config/appleShortcut';
 import { AppDialog } from '../components/AppDialog';
+import { storageTiles } from '../config/storageLocations';
 import { newId } from '../utils/id';
 import { downloadCsv, downloadJson, parseCsv } from '../utils/download';
 type Update = <K extends keyof AppData>(key: K, value: AppData[K]) => Promise<void>;
@@ -33,8 +34,20 @@ function Status({ status }: { status: Parcel['status'] }) { return <span classNa
 export function RegisterPage({ data, update }: { data: AppData; update: Update }) {
   const [search, setSearch] = useState(''); const [status, setStatus] = useState('All statuses'); const [courier, setCourier] = useState('All couriers'); const [date, setDate] = useState('');
   const [selected, setSelected] = useState<Parcel | null>(null); const [draft, setDraft] = useState<Parcel | null>(null);
+  const [storageChoice, setStorageChoice] = useState(''); const [editError, setEditError] = useState('');
   const filtered = data.parcels.filter(p => `${p.recipientName} ${p.unit} ${p.trackingNumber}`.toLowerCase().includes(search.toLowerCase()) && (status === 'All statuses' || p.status === status) && (courier === 'All couriers' || p.courier === courier) && (!date || p.receivedAt.slice(0, 10) === date));
   async function save(p: Parcel) { await update('parcels', data.parcels.map(x => x.id === p.id ? p : x)); setSelected(p); setDraft(null); }
+  function editParcel(p: Parcel) {
+    setDraft(p);
+    setStorageChoice(storageTiles.some(tile => tile === p.storageLocation) ? p.storageLocation : p.storageLocation ? 'Other' : '');
+    setEditError('');
+  }
+  async function saveDraft() {
+    if (!draft) return;
+    if (storageChoice === 'Other' && !draft.storageLocation.trim()) { setEditError('Enter the other storage location before saving.'); return; }
+    await save({ ...draft, corrected: { ...draft.corrected, recipientName: draft.recipientName, unit: draft.unit, courier: draft.courier, trackingNumber: draft.trackingNumber }, manualCorrection: true });
+    setEditError('');
+  }
   async function setStatusFor(p: Parcel, next: Parcel['status']) {
     const updated = { ...p, status: next, collectedAt: next === 'Collected' ? new Date().toISOString() : undefined };
     await update('parcels', data.parcels.map(parcel => parcel.id === p.id ? updated : parcel));
@@ -47,11 +60,15 @@ export function RegisterPage({ data, update }: { data: AppData; update: Update }
     <div className="mobile-cards" style={{ marginTop: 16 }}>{filtered.map(p => <div className="card" key={p.id}><div className="card-body"><div className="detail-row"><strong>{p.recipientName} · {p.unit}</strong><Status status={p.status}/></div><div className="parcel-card-meta small muted"><div className="parcel-card-identifiers"><span>{p.courier}</span><span aria-hidden="true">·</span><span>{p.trackingNumber || 'No tracking'}</span></div><div>Received {dateTime(p.receivedAt)}</div><div>Storage {p.storageLocation || '—'}</div></div><div className="actions parcel-card-actions"><button className="button" onClick={() => { setSelected(p); setDraft(null); }}>View details</button>{p.status !== 'Collected' && <button className="button primary" onClick={() => setStatusFor(p, 'Collected')}>Mark collected</button>}</div></div></div>)}{!filtered.length && <div className="empty">No parcels match these filters.</div>}</div>
     {selected && <AppDialog title={`Parcel details · ${selected.id.slice(0, 8)}`} onClose={() => { setSelected(null); setDraft(null); }}>
       {draft ? <>
-        <div className="field-grid three">{(['recipientName','unit','courier','trackingNumber','storageLocation','notes'] as const).map(k => <div className="field" key={k}><label htmlFor={`parcel-${k}`}>{k}</label><input id={`parcel-${k}`} className="input" value={draft[k]} onChange={e => setDraft(d => d ? { ...d, [k]: e.target.value } : d)}/></div>)}</div>
-        <div className="actions"><button className="button primary" onClick={() => save({ ...draft, corrected: { ...draft.corrected, recipientName: draft.recipientName, unit: draft.unit, courier: draft.courier, trackingNumber: draft.trackingNumber }, manualCorrection: true })}>Save changes</button><button className="button" onClick={() => setDraft(null)}>Cancel</button></div>
+        {editError && <div className="alert danger" role="alert">{editError}</div>}
+        <div className="field-grid three">{(['recipientName','unit','courier','trackingNumber','notes'] as const).map(k => <div className="field" key={k}><label htmlFor={`parcel-${k}`}>{k}</label><input id={`parcel-${k}`} className="input" value={draft[k]} onChange={e => setDraft(d => d ? { ...d, [k]: e.target.value } : d)}/></div>)}</div>
+        <fieldset className="storage-field"><legend>Storage location</legend><div className="storage-tiles">{[...storageTiles, 'Other'].map(tile => <button key={tile} className={`storage-tile ${storageChoice === tile ? 'selected' : ''}`} type="button" aria-pressed={storageChoice === tile} onClick={() => { setStorageChoice(tile); setDraft(current => current ? { ...current, storageLocation: tile === 'Other' ? '' : tile } : current); setEditError(''); }}>{tile}</button>)}</div>
+          {storageChoice === 'Other' && <div className="field"><label htmlFor="parcel-storage-other">Other storage location</label><input id="parcel-storage-other" className="input" value={draft.storageLocation} onChange={e => setDraft(current => current ? { ...current, storageLocation: e.target.value } : current)} placeholder="Enter storage location"/></div>}
+        </fieldset>
+        <div className="actions"><button className="button primary" onClick={saveDraft}>Save changes</button><button className="button" onClick={() => { setDraft(null); setEditError(''); }}>Cancel</button></div>
       </> : <>
         <div className="field-grid three parcel-detail-grid"><Info label="Recipient" value={`${selected.recipientName} · Unit ${selected.unit}`}/><Info label="Courier" value={selected.courier}/><Info label="Tracking" value={selected.trackingNumber || '—'}/><Info label="Received" value={dateTime(selected.receivedAt)}/><Info label="Collected" value={dateTime(selected.collectedAt)}/><Info label="Storage" value={selected.storageLocation || '—'}/><Info label="Notes" value={selected.notes || '—'}/><Info label="OCR source" value={selected.ocrSource === 'apple-shortcuts' ? 'Apple Shortcuts' : selected.ocrSource === 'browser-tesseract' ? 'Browser OCR' : selected.ocrSource === 'manual' ? 'Manual entry' : 'Legacy record'}/><Info label="OCR duration" value={selected.ocrProcessingMs ? `${(selected.ocrProcessingMs / 1000).toFixed(2)} s` : '—'}/><Info label="Manual correction" value={selected.manualCorrection ? 'Yes' : 'No'}/></div>
-        <div className="actions"><button className="button" onClick={() => setDraft(selected)}>Edit details</button>{selected.status !== 'Collected' && <button className="button primary" onClick={() => setStatusFor(selected, 'Collected')}>Mark collected</button>}{selected.status !== 'Returned' && <button className="button" onClick={() => setStatusFor(selected, 'Returned')}>Mark returned</button>}</div>
+        <div className="actions"><button className="button" onClick={() => editParcel(selected)}>Edit details</button>{selected.status !== 'Collected' && <button className="button primary" onClick={() => setStatusFor(selected, 'Collected')}>Mark collected</button>}{selected.status !== 'Returned' && <button className="button" onClick={() => setStatusFor(selected, 'Returned')}>Mark returned</button>}</div>
       </>}
     </AppDialog>}
   </>;
