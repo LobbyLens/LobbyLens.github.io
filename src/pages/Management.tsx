@@ -12,6 +12,7 @@ import { AppDialog } from '../components/AppDialog';
 import { storageTiles } from '../config/storageLocations';
 import { newId } from '../utils/id';
 import { downloadCsv, downloadJson, parseCsv } from '../utils/download';
+import { prepareResidentImport, residentImportColumns, type ResidentImportPlan } from '../services/residentDirectoryImport';
 type Update = <K extends keyof AppData>(key: K, value: AppData[K]) => Promise<void>;
 const day = (v: string) => new Date(v).toLocaleDateString();
 const today = () => new Date().toLocaleDateString();
@@ -76,25 +77,93 @@ export function RegisterPage({ data, update }: { data: AppData; update: Update }
 function Info({ label, value }: { label: string; value: string }) { return <div className="detail-list"><span className="small muted">{label}</span><strong className="small">{value}</strong></div>; }
 
 const emptyResident = (): Resident => ({ id: newId(), firstName: '', lastName: '', fullName: '', unit: '', aliases: [], email: '', active: true });
-export function DirectoryPage({ data, update }: { data: AppData; update: Update }) {
-  const [search, setSearch] = useState(''); const [unit, setUnit] = useState('All units'); const [draft, setDraft] = useState<Resident | null>(null); const [error, setError] = useState(''); const importRef = useRef<HTMLInputElement>(null);
+export function DirectoryPage({ data, update, importResidents }: { data: AppData; update: Update; importResidents: (incoming: Resident[], newUnits: string[]) => Promise<void> }) {
+  const [search, setSearch] = useState('');
+  const [unit, setUnit] = useState('All units');
+  const [draft, setDraft] = useState<Resident | null>(null);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [importPlan, setImportPlan] = useState<ResidentImportPlan | null>(null);
+  const [readingImport, setReadingImport] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
   const filtered = data.residents.filter(r => `${r.fullName} ${r.unit} ${r.aliases.join(' ')}`.toLowerCase().includes(search.toLowerCase()) && (unit === 'All units' || r.unit === unit));
-  async function save() { if (!draft) return; if (!draft.firstName.trim() || !draft.lastName.trim() || !data.settings.validUnits.includes(draft.unit)) { setError('Enter a first name, last name and valid building unit.'); return; }
-    const r = { ...draft, fullName: `${draft.firstName.trim()} ${draft.lastName.trim()}` }; await update('residents', data.residents.some(x => x.id === r.id) ? data.residents.map(x => x.id === r.id ? r : x) : [...data.residents, r]); setDraft(null); setError(''); }
-  async function importCsv(file: File) { try { const rows = parseCsv(await file.text()); const header = rows.shift()?.map(x => x.trim().toLowerCase()) || []; const col = (r: string[], name: string) => r[header.indexOf(name)] || '';
-      const incoming = rows.map(r => { const firstName = col(r,'firstname') || col(r,'first name'); const lastName = col(r,'lastname') || col(r,'last name'); return { id: newId(), firstName, lastName, fullName: `${firstName} ${lastName}`.trim(), unit: col(r,'unit'), aliases: col(r,'aliases').split('|').filter(Boolean), email: col(r,'email'), active: col(r,'active').toLowerCase() !== 'false' }; });
-      if (!incoming.length || incoming.some(r => !r.firstName || !r.lastName || !data.settings.validUnits.includes(r.unit))) throw new Error('CSV needs firstName, lastName and valid unit columns.'); await update('residents', [...data.residents, ...incoming]); setError('');
-    } catch (e) { setError(e instanceof Error ? e.message : 'CSV import failed.'); } }
-  return <><div className="page-head"><div><div className="eyebrow">Building directory</div><h1>Residents</h1><p>{data.residents.filter(r => r.active).length} active residents across {new Set(data.residents.map(r => r.unit)).size} units.</p></div><button className="button primary" onClick={() => { setDraft(emptyResident()); setError(''); }}><Plus size={15}/> Add resident</button></div>{error && !draft && <div className="alert danger" role="alert">{error}</div>}
-    <div className="card"><div className="card-body field-grid three"><div className="field"><label htmlFor="resident-filter">Search</label><input id="resident-filter" className="input" placeholder="Name, alias or unit" value={search} onChange={e => setSearch(e.target.value)}/></div><div className="field"><label htmlFor="unit-filter">Unit</label><select id="unit-filter" className="select" value={unit} onChange={e => setUnit(e.target.value)}><option>All units</option>{data.settings.validUnits.map(u => <option key={u}>{u}</option>)}</select></div><div className="actions" style={{ alignItems: 'end' }}><button className="button" onClick={() => downloadCsv('lobbylens-residents.csv', ['firstName','lastName','unit','aliases','email','active'], data.residents.map(r => [r.firstName,r.lastName,r.unit,r.aliases.join('|'),r.email,r.active]))}><Download size={14}/> Export CSV</button><button className="button" onClick={() => importRef.current?.click()}><Upload size={14}/> Import CSV</button><input ref={importRef} hidden type="file" accept=".csv,text/csv" onChange={e => e.target.files?.[0] && importCsv(e.target.files[0])}/></div></div></div>
-    <div className="card desktop-table" style={{ marginTop: 16 }}><div className="table-wrap"><table className="table"><thead><tr><th>Resident</th><th>Unit</th><th>Aliases</th><th>Email</th><th>Status</th><th></th></tr></thead><tbody>{filtered.map(r => <tr key={r.id}><td><strong>{r.fullName}</strong></td><td>{r.unit}</td><td>{r.aliases.join(', ') || '—'}</td><td>{r.email || '—'}</td><td><span className={`badge ${r.active ? 'green' : 'red'}`}>{r.active ? 'Active' : 'Inactive'}</span></td><td><div className="actions"><button className="button small" onClick={() => { setDraft(r); setError(''); }}>Edit</button><button className="button small" onClick={() => update('residents', data.residents.map(x => x.id === r.id ? { ...x, active: !x.active } : x))}>{r.active ? 'Deactivate' : 'Activate'}</button></div></td></tr>)}</tbody></table>{!filtered.length && <div className="empty">No residents match.</div>}</div></div>
-    <div className="mobile-cards" style={{ marginTop: 16 }}>{filtered.map(r => <div className="card" key={r.id}><div className="card-body stack resident-mobile-card"><div className="detail-row"><strong>{r.fullName}</strong><span className={`badge ${r.active ? 'green' : 'red'}`}>{r.active ? 'Active' : 'Inactive'}</span></div><div className="small muted">Unit {r.unit}{r.aliases.length ? ` · ${r.aliases.join(', ')}` : ''}</div><div className="actions resident-mobile-actions"><button className="button" onClick={() => { setDraft(r); setError(''); }}>Edit</button><button className="button" onClick={() => update('residents', data.residents.map(x => x.id === r.id ? { ...x, active: !x.active } : x))}>{r.active ? 'Deactivate' : 'Activate'}</button></div></div></div>)}{!filtered.length && <div className="empty">No residents match.</div>}</div>
+  const allVisibleSelected = filtered.length > 0 && filtered.every(r => selectedIds.has(r.id));
+  const linkedParcels = data.parcels.filter(parcel => selectedIds.has(parcel.residentId)).length;
+
+  function toggleSelected(id: string) {
+    setSelectedIds(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
+  function toggleVisible() {
+    setSelectedIds(current => {
+      const next = new Set(current);
+      filtered.forEach(resident => { if (allVisibleSelected) next.delete(resident.id); else next.add(resident.id); });
+      return next;
+    });
+  }
+  async function save() {
+    if (!draft) return;
+    if (!draft.firstName.trim() || !draft.lastName.trim() || !data.settings.validUnits.includes(draft.unit)) { setError('Enter a first name, last name and valid building unit.'); return; }
+    const resident = { ...draft, fullName: `${draft.firstName.trim()} ${draft.lastName.trim()}` };
+    await update('residents', data.residents.some(x => x.id === resident.id) ? data.residents.map(x => x.id === resident.id ? resident : x) : [...data.residents, resident]);
+    setDraft(null); setError('');
+  }
+  async function readImport(file: File) {
+    setError(''); setMessage('');
+    setReadingImport(true);
+    try {
+      let rows: unknown[][];
+      if (/\.xlsx$/i.test(file.name)) {
+        const { readSheet } = await import('read-excel-file/browser');
+        rows = await readSheet(file, { worker: false });
+      } else if (/\.csv$/i.test(file.name)) {
+        rows = parseCsv(await file.text());
+      } else throw new Error('Choose an Excel .xlsx or CSV .csv file.');
+      setImportPlan(prepareResidentImport(rows, data.residents, data.settings.validUnits));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Resident import failed.'); }
+    finally { setReadingImport(false); }
+  }
+  async function confirmImport() {
+    if (!importPlan?.incoming.length) return;
+    setImporting(true);
+    try {
+      await importResidents(importPlan.incoming, importPlan.newUnits);
+      setMessage(`Imported ${importPlan.incoming.length} resident${importPlan.incoming.length === 1 ? '' : 's'}${importPlan.skipped ? `; skipped ${importPlan.skipped} duplicate${importPlan.skipped === 1 ? '' : 's'}` : ''}.`);
+      setImportPlan(null);
+    } catch { setError('Could not save the resident import. Please try again.'); }
+    finally { setImporting(false); }
+  }
+  async function deleteSelected() {
+    if (!selectedIds.size) return;
+    setDeleting(true);
+    try {
+      const count = selectedIds.size;
+      await update('residents', data.residents.filter(resident => !selectedIds.has(resident.id)));
+      setSelectedIds(new Set()); setDeleteOpen(false); setMessage(`Deleted ${count} resident${count === 1 ? '' : 's'}.`); setError('');
+    } catch { setError('Could not delete the selected residents. Please try again.'); }
+    finally { setDeleting(false); }
+  }
+
+  return <>
+    <div className="page-head"><div><div className="eyebrow">Building directory</div><h1>Residents</h1><p>{data.residents.filter(r => r.active).length} active residents across {new Set(data.residents.map(r => r.unit)).size} units.</p></div><button className="button primary" onClick={() => { setDraft(emptyResident()); setError(''); }}><Plus size={15}/> Add resident</button></div>
+    {error && !draft && <div className="alert danger" role="alert">{error}</div>}
+    {message && <div className="alert success" role="status">{message}<button className="icon-button" aria-label="Dismiss message" onClick={() => setMessage('')}>×</button></div>}
+    <div className="card"><div className="card-body field-grid three"><div className="field"><label htmlFor="resident-filter">Search</label><input id="resident-filter" className="input" placeholder="Name, alias or unit" value={search} onChange={e => setSearch(e.target.value)}/></div><div className="field"><label htmlFor="unit-filter">Unit</label><select id="unit-filter" className="select" value={unit} onChange={e => setUnit(e.target.value)}><option>All units</option>{data.settings.validUnits.map(u => <option key={u}>{u}</option>)}</select></div><div className="actions resident-import-actions"><button className="button" onClick={() => downloadCsv('lobbylens-residents.csv', [...residentImportColumns], data.residents.map(r => [r.firstName,r.lastName,r.unit,r.aliases.join('|'),r.email,r.active]))}><Download size={14}/> Export CSV</button><button className="button" disabled={readingImport} onClick={() => importRef.current?.click()}><Upload size={14}/> {readingImport ? 'Reading file…' : 'Import residents'}</button><a className="button" href={`${import.meta.env.BASE_URL}resident-import-sample.xlsx`} download><Download size={14}/> Sample Excel</a><input ref={importRef} hidden type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void readImport(file); }}/></div></div></div>
+    <div className="resident-bulk-toolbar"><label className="check"><input type="checkbox" checked={allVisibleSelected} disabled={!filtered.length} onChange={toggleVisible} aria-label="Select all visible residents"/> Select all visible ({filtered.length})</label><span className="small muted">{selectedIds.size} selected</span>{selectedIds.size > 0 && <><button className="button small" onClick={() => setSelectedIds(new Set())}>Clear selection</button><button className="button small danger" onClick={() => setDeleteOpen(true)}><Trash2 size={14}/> Delete selected</button></>}</div>
+    <div className="card desktop-table"><div className="table-wrap"><table className="table"><thead><tr><th><span className="sr-only">Select</span></th><th>Resident</th><th>Unit</th><th>Aliases</th><th>Email</th><th>Status</th><th></th></tr></thead><tbody>{filtered.map(r => <tr key={r.id}><td><input type="checkbox" checked={selectedIds.has(r.id)} onChange={() => toggleSelected(r.id)} aria-label={`Select ${r.fullName}, unit ${r.unit}`}/></td><td><strong>{r.fullName}</strong></td><td>{r.unit}</td><td>{r.aliases.join(', ') || '—'}</td><td>{r.email || '—'}</td><td><span className={`badge ${r.active ? 'green' : 'red'}`}>{r.active ? 'Active' : 'Inactive'}</span></td><td><div className="actions"><button className="button small" onClick={() => { setDraft(r); setError(''); }}>Edit</button><button className="button small" onClick={() => update('residents', data.residents.map(x => x.id === r.id ? { ...x, active: !x.active } : x))}>{r.active ? 'Deactivate' : 'Activate'}</button></div></td></tr>)}</tbody></table>{!filtered.length && <div className="empty">No residents match.</div>}</div></div>
+    <div className="mobile-cards" style={{ marginTop: 16 }}>{filtered.map(r => <div className="card" key={r.id}><div className="card-body stack resident-mobile-card"><div className="resident-card-top"><input type="checkbox" checked={selectedIds.has(r.id)} onChange={() => toggleSelected(r.id)} aria-label={`Select ${r.fullName}, unit ${r.unit}`}/><div className="detail-row"><strong>{r.fullName}</strong><span className={`badge ${r.active ? 'green' : 'red'}`}>{r.active ? 'Active' : 'Inactive'}</span></div></div><div className="small muted resident-card-unit">Unit {r.unit}{r.aliases.length ? ` · ${r.aliases.join(', ')}` : ''}</div><div className="actions resident-mobile-actions"><button className="button" onClick={() => { setDraft(r); setError(''); }}>Edit</button><button className="button" onClick={() => update('residents', data.residents.map(x => x.id === r.id ? { ...x, active: !x.active } : x))}>{r.active ? 'Deactivate' : 'Activate'}</button></div></div></div>)}{!filtered.length && <div className="empty">No residents match.</div>}</div>
+    {importPlan && <AppDialog title="Review resident import" onClose={() => setImportPlan(null)}><p className="small" style={{ margin: 0 }}>{importPlan.incoming.length} new resident{importPlan.incoming.length === 1 ? '' : 's'} ready to import. {importPlan.skipped} duplicate{importPlan.skipped === 1 ? '' : 's'} will be skipped.{importPlan.newUnits.length > 0 && ` New units: ${importPlan.newUnits.join(', ')}.`}</p>{importPlan.incoming.length > 0 && <div className="import-preview small">{importPlan.incoming.slice(0, 6).map(resident => <div key={resident.id}>{resident.fullName} · Unit {resident.unit}</div>)}{importPlan.incoming.length > 6 && <div className="muted">and {importPlan.incoming.length - 6} more</div>}</div>}<div className="actions"><button className="button primary" disabled={importing || !importPlan.incoming.length} onClick={confirmImport}>{importing ? 'Importing…' : `Import ${importPlan.incoming.length} residents`}</button><button className="button" onClick={() => setImportPlan(null)}>Cancel</button></div></AppDialog>}
+    {deleteOpen && <AppDialog title="Delete selected residents" onClose={() => setDeleteOpen(false)}><p style={{ margin: 0 }}>Delete {selectedIds.size} selected resident{selectedIds.size === 1 ? '' : 's'} from this directory?{linkedParcels > 0 && ` ${linkedParcels} existing parcel record${linkedParcels === 1 ? '' : 's'} will keep their saved recipient details.`}</p><div className="actions"><button className="button danger" disabled={deleting} onClick={deleteSelected}><Trash2 size={14}/>{deleting ? 'Deleting…' : `Delete ${selectedIds.size} residents`}</button><button className="button" onClick={() => setDeleteOpen(false)}>Cancel</button></div></AppDialog>}
     {draft && <AppDialog title={data.residents.some(r => r.id === draft.id) ? 'Edit resident' : 'Add resident'} onClose={() => { setDraft(null); setError(''); }}>
       {error && <div className="alert danger" role="alert">{error}</div>}
       <div className="field-grid three resident-editor-grid">{(['firstName','lastName','unit','email'] as const).map(k => <div className="field" key={k}><label htmlFor={`edit-${k}`}>{k}</label><input id={`edit-${k}`} className="input" value={draft[k]} onChange={e => setDraft(d => d ? { ...d, [k]: e.target.value } : d)}/></div>)}<div className="field resident-alias-field"><label htmlFor="aliases">Aliases (separate with |)</label><input id="aliases" className="input" value={draft.aliases.join('|')} onChange={e => setDraft(d => d ? { ...d, aliases: e.target.value.split('|') } : d)}/></div></div>
       <div className="actions"><button className="button primary" onClick={save}>Save resident</button><button className="button" onClick={() => { setDraft(null); setError(''); }}>Cancel</button></div>
     </AppDialog>}
-    <div className="section-title"><h2>Resident roster</h2></div><div className="callout">Reset the directory to the current building roster. <button className="button small" style={{ marginLeft: 10 }} onClick={() => { if (confirm('Replace the current resident directory with the building roster?')) update('residents', demoResidents); }}>Reset directory</button></div></>;
+    <div className="section-title"><h2>Resident roster</h2></div><div className="callout">Reset the directory to the current building roster. <button className="button small" style={{ marginLeft: 10 }} onClick={() => { if (confirm('Replace the current resident directory with the building roster?')) update('residents', demoResidents); }}>Reset directory</button></div>
+  </>;
 }
 
 export function RulesPage({ data, update }: { data: AppData; update: Update }) {

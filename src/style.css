@@ -82,5 +82,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="
 .resident-mobile-card .detail-row strong{font-size:15px;line-height:1.25}
 .resident-mobile-actions{margin-top:5px}
 .resident-mobile-actions .button{flex:1;min-height:40px;padding:7px 12px}
+.resident-import-actions{align-items:end;align-content:end}
+.resident-bulk-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 0;padding:0 2px}
+.resident-bulk-toolbar input,.resident-card-top input,.desktop-table input[type="checkbox"]{width:18px;height:18px;flex:none;accent-color:var(--color-primary)}
+.resident-card-top{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.resident-card-top .detail-row{flex:1;min-width:0}
+.resident-card-unit{margin-left:27px}
+.import-preview{display:grid;gap:6px;max-height:180px;overflow-y:auto;padding:12px;border:1px solid #e4e9eb;border-radius:8px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:700px){.mobile-cards .detail-row strong{min-width:0;overflow-wrap:anywhere}.field-grid.three.parcel-detail-grid,.field-grid.three.resident-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.resident-alias-field{grid-column:1/-1}}
 @media(max-width:360px){.field-grid.three.parcel-detail-grid,.field-grid.three.resident-editor-grid{grid-template-columns:minmax(0,1fr)}}

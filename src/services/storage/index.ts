@@ -57,6 +57,13 @@ export const storage = {
   settings: () => get<ApplicationSettings>('settings', defaultSettings), saveSettings: (v: ApplicationSettings) => put('settings', v),
   couriers: () => get<CourierConfig[]>('couriers', defaultCouriers), saveCouriers: (v: CourierConfig[]) => put('couriers', v),
   residents: () => get<Resident[]>('residents', demoResidents), saveResidents: (v: Resident[]) => put('residents', v),
+  saveResidentDirectory: async (residents: Resident[], settings: ApplicationSettings) => {
+    await migrationPromise;
+    const db = await dbPromise;
+    const transaction = db.transaction('kv', 'readwrite');
+    await Promise.all([transaction.store.put(residents, 'residents'), transaction.store.put(settings, 'settings')]);
+    await transaction.done;
+  },
   parcels: () => get<Parcel[]>('parcels', []), saveParcels: (v: Parcel[]) => put('parcels', v),
   tests: () => get<OCRTestResult[]>('tests', []), saveTests: (v: OCRTestResult[]) => put('tests', v),
   exportAll: async () => ({ settings: await storage.settings(), couriers: await storage.couriers(), residents: await storage.residents(), parcels: (await storage.parcels()).map(({ image: _image, ...parcel }) => parcel), tests: await storage.tests() }),
