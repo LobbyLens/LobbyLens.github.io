@@ -1,13 +1,8 @@
 import type { ApplicationSettings, Resident } from '../../types';
-import { demoResidents, venkataAathee } from '../../data/residents';
+import { demoResidents } from '../../data/residents';
 
 export function addUnit11(settings: ApplicationSettings): ApplicationSettings {
   return settings.validUnits.includes('11') ? settings : { ...settings, validUnits: ['11', ...settings.validUnits] };
-}
-
-export function addVenkataAathee(residents: Resident[]): Resident[] {
-  const exists = residents.some(r => r.id === venkataAathee.id || (r.fullName.trim().toLowerCase() === 'venkata aathee' && r.unit === '11'));
-  return exists ? residents : [...residents, venkataAathee];
 }
 
 export function applyAdelaideBuilding(settings: ApplicationSettings): ApplicationSettings {
@@ -18,10 +13,11 @@ export function applyAdelaideBuilding(settings: ApplicationSettings): Applicatio
   };
 }
 
-export function replaceResidentRoster(residents: Resident[]): Resident[] {
-  const savedVenkata = residents.find(resident => resident.id === venkataAathee.id ||
-    (resident.fullName.trim().toLowerCase() === 'venkata aathee' && resident.unit === '11'));
-  return demoResidents.map(resident => resident.id === venkataAathee.id && savedVenkata
-    ? { ...savedVenkata, active: true }
-    : resident);
+const seededResidents = new Map(demoResidents.map(resident => [resident.id, resident]));
+
+export function removeDefaultResidents(residents: Resident[]): Resident[] {
+  return residents.filter(resident => {
+    const seeded = seededResidents.get(resident.id);
+    return !seeded || resident.fullName !== seeded.fullName || resident.unit !== seeded.unit;
+  });
 }

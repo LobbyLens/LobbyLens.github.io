@@ -2,16 +2,13 @@ import { openDB } from 'idb';
 import type { ApplicationSettings, CourierConfig, OCRTestResult, Parcel, Resident } from '../../types';
 import { defaultSettings } from '../../config/building';
 import { amazonRecipientLayout, defaultCouriers } from '../../config/couriers/defaults';
-import { demoResidents } from '../../data/residents';
-import { addUnit11, addVenkataAathee, applyAdelaideBuilding, replaceResidentRoster } from './migrations';
+import { addUnit11, applyAdelaideBuilding, removeDefaultResidents } from './migrations';
 const dbPromise = openDB('lobbylens-v0', 1, { upgrade(db) { db.createObjectStore('kv'); } });
 const migrationPromise = dbPromise.then(async db => {
   const transaction = db.transaction('kv', 'readwrite');
   if (!(await transaction.store.get('resident-venkata-aathee-11-added'))) {
     const settings = (await transaction.store.get('settings')) as ApplicationSettings | undefined;
-    const residents = (await transaction.store.get('residents')) as Resident[] | undefined;
     await transaction.store.put(addUnit11(settings ?? defaultSettings), 'settings');
-    await transaction.store.put(addVenkataAathee(residents ?? demoResidents), 'residents');
     await transaction.store.put(true, 'resident-venkata-aathee-11-added');
   }
   if (!(await transaction.store.get('amazon-three-line-layout-added'))) {
@@ -44,10 +41,13 @@ const migrationPromise = dbPromise.then(async db => {
   }
   if (!(await transaction.store.get('adelaide-building-roster-added'))) {
     const settings = (await transaction.store.get('settings')) as ApplicationSettings | undefined;
-    const residents = (await transaction.store.get('residents')) as Resident[] | undefined;
     await transaction.store.put(applyAdelaideBuilding(settings ?? defaultSettings), 'settings');
-    await transaction.store.put(replaceResidentRoster(residents ?? demoResidents), 'residents');
     await transaction.store.put(true, 'adelaide-building-roster-added');
+  }
+  if (!(await transaction.store.get('default-resident-roster-removed'))) {
+    const residents = (await transaction.store.get('residents')) as Resident[] | undefined;
+    if (residents) await transaction.store.put(removeDefaultResidents(residents), 'residents');
+    await transaction.store.put(true, 'default-resident-roster-removed');
   }
   await transaction.done;
 });
@@ -56,7 +56,7 @@ async function put<T>(key: string, value: T) { await migrationPromise; const db 
 export const storage = {
   settings: () => get<ApplicationSettings>('settings', defaultSettings), saveSettings: (v: ApplicationSettings) => put('settings', v),
   couriers: () => get<CourierConfig[]>('couriers', defaultCouriers), saveCouriers: (v: CourierConfig[]) => put('couriers', v),
-  residents: () => get<Resident[]>('residents', demoResidents), saveResidents: (v: Resident[]) => put('residents', v),
+  residents: () => get<Resident[]>('residents', []), saveResidents: (v: Resident[]) => put('residents', v),
   saveResidentDirectory: async (residents: Resident[], settings: ApplicationSettings) => {
     await migrationPromise;
     const db = await dbPromise;

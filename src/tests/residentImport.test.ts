@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readSheet } from 'read-excel-file/node';
-import { demoResidents } from '../data/residents';
 import { prepareResidentImport } from '../services/residentDirectoryImport';
 
 describe('resident directory import', () => {
-  it('reads the downloadable sample workbook and skips residents already in the directory', async () => {
+  it('provides an empty import template with examples on a separate sheet', async () => {
     const rows = await readSheet('public/resident-import-sample.xlsx');
     expect(rows[0]).toEqual(['firstName', 'lastName', 'unit', 'aliases', 'email', 'active']);
-    const plan = prepareResidentImport(rows, demoResidents, demoResidents.map(resident => resident.unit));
-    expect(plan.incoming).toEqual([]);
-    expect(plan.skipped).toBe(2);
+    expect(rows.slice(1).flat().every(value => value == null || value === '')).toBe(true);
+    const examples = await readSheet('public/resident-import-sample.xlsx', 'Examples');
+    expect(examples[1]).toEqual(['Alex', 'Example', '101', 'A. Example', 'alex@example.com', 'true']);
   });
 
   it('accepts new units, optional fields and inactive residents', () => {
