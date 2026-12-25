@@ -4,7 +4,7 @@ import { defaultCouriers } from '../config/couriers/defaults';
 import { defaultSettings } from '../config/building';
 import { demoResidents } from '../data/residents';
 import { analyzeLabelText } from '../services/labelAnalysis';
-import { amazonWeightBeforeName, fleetOpticsStandaloneUnit, icsCourierStandaloneUnit, upsBilingualDestination } from './fixtures/ocrTexts';
+import { amazonWeightBeforeName, fleetOpticsDifferentAddress, fleetOpticsStandaloneUnit, icsCourierStandaloneUnit, upsBilingualDestination } from './fixtures/ocrTexts';
 
 describe('Apple Shortcuts raw text analysis', () => {
   it('launches the LobbyLens shortcut', () => expect(APPLE_SHORTCUT_URL).toBe('shortcuts://run-shortcut?name=LobbyLens'));
@@ -58,6 +58,27 @@ describe('Apple Shortcuts raw text analysis', () => {
     expect(result.fields.unit).toBe('216');
     expect(result.residentMatch.status).toBe('verified');
     expect(result.residentMatch.suggested?.fullName).toBe('Julie Toth');
+  });
+  it('extracts a different FleetOptics destination and leaves the resident unresolved', () => {
+    const result = analyzeLabelText(fleetOpticsDifferentAddress, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.courier).toBe('Unknown courier');
+    expect(result.fields.recipientName).toBe('Anirudh S');
+    expect(result.fields.street).toBe('50 Bruyeres Mews');
+    expect(result.fields.unit).toBe('1107');
+    expect(result.fields.city).toBe('Toronto');
+    expect(result.fields.province).toBe('ON');
+    expect(result.fields.postalCode).toBe('M5V 0H8');
+    expect(result.fields.warnings.join(' ')).toMatch(/street address conflicts/i);
+    expect(result.fields.warnings.join(' ')).toMatch(/postal code conflicts/i);
+    expect(result.fields.warnings.join(' ')).toMatch(/unit is not in the building directory/i);
+    expect(result.residentMatch.status).toBe('unresolved');
+    expect(result.residentMatch.conflicts).toContain('Building street conflicts');
+    expect(result.residentMatch.conflicts).toContain('Postal code conflicts');
+    const alternateSender = fleetOpticsDifferentAddress.replace('400 Harry Walker Parkway South', '400 Harry Walker Road');
+    const withoutDirectory = analyzeLabelText(alternateSender, defaultSettings, defaultCouriers, []);
+    expect(withoutDirectory.fields.recipientName).toBe('Anirudh S');
+    expect(withoutDirectory.fields.street).toBe('50 Bruyeres Mews');
+    expect(withoutDirectory.residentMatch.status).toBe('unresolved');
   });
   it('extracts Ari rather than the weight when suite is on its own line', () => {
     const result = analyzeLabelText(amazonWeightBeforeName, defaultSettings, defaultCouriers, demoResidents);

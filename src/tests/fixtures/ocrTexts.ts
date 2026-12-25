@@ -189,3 +189,25 @@ Plece
 0f
 1
 D8Q -v4.08-CarO-ZP2-1.02`;
+
+export const fleetOpticsDifferentAddress = `6655
+000001221121
+303
+FLEETOPTICS
+FROM/DE
+SVP Sports
+400 Harry Walker Parkway South
+Newmarket, ON L3Y9E9
+TO/À
+SVP Sports Oil
+yin Ground
+Anirudh S
+50 Bruyeres Mews
+1107
+Toronto, ON M5VOH8
+1209321
+2562
+TSCE 6522
+SPECIAL INSTRUCTIONS INSTRUCTIONS SPECIALES
+FOXGROUND
+ON`;

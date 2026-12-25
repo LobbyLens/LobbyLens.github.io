@@ -3,10 +3,10 @@ import { normalizedText, safeRegex } from '../courierClassification';
 const postal = /\b([A-Z]\d[A-Z])[ -]?(\d[A-Z]\d)\b/i;
 const weight = /\b\d+(?:[.,]\d+)?\s*(?:LB|LBS|KG|KGS|G|OZ)\b/i;
 const unitPatterns = [/(?:UNIT|APT|APARTMENT|SUITE|STE|#)\s*([A-Z]?\d{2,5}[A-Z]?)/i, /\b([A-Z]?\d{2,5}[A-Z]?)-\d{1,6}\s+\w+\s+(?:STREET|ST|AVENUE|AVE|ROAD|RD|BOULEVARD|BLVD)\b/i, /\b\d{1,6}\s+\w+\s+(?:STREET|ST|AVENUE|AVE|ROAD|RD|BOULEVARD|BLVD)[^\n]*?,\s*([A-Z]?\d{2,5}[A-Z]?)\b/i];
-const streetPattern = /\b\d{1,6}\s+[A-Z0-9.' -]+?\s+(?:STREET|ST|AVENUE|AVE|ROAD|RD|BOULEVARD|BLVD|DRIVE|DR)\b(?:\s+(?:WEST|EAST|NORTH|SOUTH|W|E|N|S))?/i;
+const streetPattern = /\b\d{1,6}\s+[A-Z0-9.' -]+?\s+(?:STREET|ST|AVENUE|AVE|ROAD|RD|BOULEVARD|BLVD|DRIVE|DR|MEWS)\b(?:\s+(?:WEST|EAST|NORTH|SOUTH|W|E|N|S))?/i;
 const genericRecipientAnchors = ['SHIP TO', 'DELIVER TO', 'RECIPIENT', 'CONSIGNEE', 'DESTINATAIRE', 'TO'];
 const genericSenderAnchors = ['SHIP FROM', 'FROM', 'RETURN ADDRESS', 'SENDER'];
-const anchorRegex = (anchors: string[]) => new RegExp(`^(?:${anchors.map(a => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b(?:\\/(?:DEST|DESTINATAIRE))?\\s*[:\\-]?\\s*(.*)$`, 'i');
+const anchorRegex = (anchors: string[]) => new RegExp(`^(?:${anchors.map(a => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b(?:\\/(?:DEST|DESTINATAIRE|À|A|DE))?\\s*[:\\-]?\\s*(.*)$`, 'i');
 const ignored = /^(?:TRACKING|TRK|REF|ORDER|QTY|WEIGHT|BILL|DATE|SERVICE|CANADA|TORONTO|ON\b|POSTAL)/i;
 const nameLine = /^[\p{L}][\p{L}.'’,-]*(?:\s+[\p{L}][\p{L}.'’,-]*){1,5}$/u;
 function plausibleName(line: string, recipientAnchor: RegExp, senderAnchor: RegExp): boolean {
@@ -17,12 +17,13 @@ export function normalizeAddress(s: string) { return normalizedText(s).replace(/
 function readPostalCode(source: string, settings: ApplicationSettings, addressMatchesBuilding: boolean): string {
   const exact = source.match(postal);
   if (exact) return `${exact[1].toUpperCase()} ${exact[2].toUpperCase()}`;
-  if (!addressMatchesBuilding) return '';
   const expected = settings.postalCode.toUpperCase().replace(/\s/g, '');
-  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(expected)) return '';
   for (const match of source.matchAll(/\b([A-Z0-9]{3})[ -]?([A-Z0-9]{3})\b/gi)) {
     const candidate = `${match[1]}${match[2]}`.toUpperCase().split('').map((character, index) => index % 2 && character === 'O' ? '0' : character).join('');
-    if (candidate === expected) return settings.postalCode.toUpperCase();
+    if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(candidate)) continue;
+    // Do not infer the configured postal code from ambiguous OCR when the street conflicts.
+    if (candidate === expected) return addressMatchesBuilding ? settings.postalCode.toUpperCase() : '';
+    return `${candidate.slice(0, 3)} ${candidate.slice(3)}`;
   }
   return '';
 }
@@ -79,7 +80,7 @@ export function extractFields(text: string, settings: ApplicationSettings, couri
   const buildingStreet = normalizeAddress(settings.street);
   if (start < 0) { const buildingIndex = lines.findIndex(l => normalizeAddress(l).includes(buildingStreet)); if (buildingIndex >= 0) start = Math.max(0, buildingIndex - 3); }
   const recipientLayout = courier?.recipientLayout ?? (!courier ? implicitThreeLineLayout : undefined);
-  const configuredLines = layoutLines(lines, settings, recipientLayout, recipientAnchor);
+  const configuredLines = layoutLines(anchorIndex >= 0 ? lines.slice(anchorIndex) : lines, settings, recipientLayout, recipientAnchor);
   let section = configuredLines || (start >= 0 ? lines.slice(start, start + 12) : lines);
   const nextSender = section.findIndex((l, i) => i > 0 && senderAnchor.test(l));
   if (nextSender >= 0) section = section.slice(0, nextSender);
@@ -90,16 +91,19 @@ export function extractFields(text: string, settings: ApplicationSettings, couri
   const street = withoutUnitPrefix(addressLine, layoutUnit).match(streetPattern)?.[0] || '';
   const addressIndex = recipientLines.indexOf(addressLine);
   const addressMatchesBuilding = normalizeAddress(addressLine).includes(buildingStreet);
-  const standaloneUnit = addressMatchesBuilding
-    ? recipientLines[addressIndex + 1]?.match(/^(?:UNIT|APT|APARTMENT|SUITE|STE|#)?\s*([A-Z]?\d{1,5}[A-Z]?)$/i)?.[1].toUpperCase() || '' : '';
+  const standaloneCandidate = addressIndex >= 0 ? recipientLines[addressIndex + 1]?.match(/^(?:UNIT|APT|APARTMENT|SUITE|STE|#)?\s*([A-Z]?\d{1,5}[A-Z]?)$/i)?.[1].toUpperCase() || '' : '';
+  const followingLine = addressIndex >= 0 ? recipientLines[addressIndex + 2] || '' : '';
+  const followsAddress = /\b(?:ON|QC|BC|AB|MB|SK|NS|NB|PE|NL|NT|NU|YT)\b/i.test(followingLine)
+    || new RegExp(`\\b${settings.city}\\b`, 'i').test(followingLine);
+  const standaloneUnit = standaloneCandidate && (settings.validUnits.includes(standaloneCandidate) || (standaloneCandidate.length <= 4 && followsAddress)) ? standaloneCandidate : '';
   const unitSource = recipientLines.join('\n');
   const candidates = unitPatterns.flatMap(p => [...unitSource.matchAll(new RegExp(p.source, 'gi'))].map(m => m[1].toUpperCase()));
-  const unit = layoutUnit || candidates.find(u => settings.validUnits.includes(u)) || (settings.validUnits.includes(standaloneUnit) ? standaloneUnit : '') || candidates[0] || '';
+  const unit = layoutUnit || candidates.find(u => settings.validUnits.includes(u)) || standaloneUnit || candidates[0] || '';
   const layoutPostalCity = configuredLines?.[recipientLayout!.postalCityLine - 1] || '';
   const postalCode = readPostalCode(layoutPostalCity || recipientLines.join(' '), settings, addressMatchesBuilding);
   const anchorLine = anchorIndex >= 0 ? lines[anchorIndex].replace(recipientAnchor, '$1').trim() : '';
   const configuredName = configuredLines?.[recipientLayout!.nameLine - 1] || '';
-  const nearAddressName = addressMatchesBuilding && addressIndex > 0 ? recipientLines.slice(Math.max(0, addressIndex - 5), addressIndex).reverse().find(l => plausibleName(l, recipientAnchor, senderAnchor)) : '';
+  const nearAddressName = addressIndex > 0 ? recipientLines.slice(Math.max(0, addressIndex - 5), addressIndex).reverse().find(l => plausibleName(l, recipientAnchor, senderAnchor)) : '';
   const likelyName = configuredName || (plausibleName(anchorLine, recipientAnchor, senderAnchor) ? anchorLine : nearAddressName || recipientLines.find((l, i) => i < 4 && l !== lines[start] && !streetPattern.test(l) && !ignored.test(l) && !unitPatterns[0].test(l) && /^[A-Z ,.'-]{3,}$/i.test(l)) || '');
   const recipientName = likelyName.replace(/\b(?:UNIT|APT|SUITE|STE)\b.*$/i, '').trim();
   const trackingLine = lines.find(l => /TRACKING|TRACK #|TRK|WAYBILL/i.test(l)) || '';
