@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowRight, Camera, Download, Plus, Trash2, Upload } from 'lucide-react';
 import type { AppData, Page } from '../App';
 import type { ApplicationSettings, CourierConfig, Parcel, Resident } from '../types';
-import { defaultSettings } from '../config/building';
+import { defaultSettings, parseValidUnits } from '../config/building';
 import { defaultCouriers } from '../config/couriers/defaults';
 import { classifyCourier, safeRegex, validateCouriers } from '../services/courierClassification';
 import { storage } from '../services/storage';
@@ -77,7 +77,7 @@ export function RegisterPage({ data, update }: { data: AppData; update: Update }
 function Info({ label, value }: { label: string; value: string }) { return <div className="detail-list"><span className="small muted">{label}</span><strong className="small">{value}</strong></div>; }
 
 const emptyResident = (): Resident => ({ id: newId(), firstName: '', lastName: '', fullName: '', unit: '', aliases: [], email: '', active: true });
-export function DirectoryPage({ data, update, importResidents }: { data: AppData; update: Update; importResidents: (incoming: Resident[], newUnits: string[]) => Promise<void> }) {
+export function DirectoryPage({ data, update, importResidents, saveResident }: { data: AppData; update: Update; importResidents: (incoming: Resident[], newUnits: string[]) => Promise<void>; saveResident: (resident: Resident) => Promise<void> }) {
   const [search, setSearch] = useState('');
   const [unit, setUnit] = useState('All units');
   const [draft, setDraft] = useState<Resident | null>(null);
@@ -106,10 +106,14 @@ export function DirectoryPage({ data, update, importResidents }: { data: AppData
   }
   async function save() {
     if (!draft) return;
-    if (!draft.firstName.trim() || !draft.lastName.trim() || !data.settings.validUnits.includes(draft.unit)) { setError('Enter a first name, last name and valid building unit.'); return; }
-    const resident = { ...draft, fullName: `${draft.firstName.trim()} ${draft.lastName.trim()}` };
-    await update('residents', data.residents.some(x => x.id === resident.id) ? data.residents.map(x => x.id === resident.id ? resident : x) : [...data.residents, resident]);
-    setDraft(null); setError('');
+    const firstName = draft.firstName.trim();
+    const lastName = draft.lastName.trim();
+    const unit = draft.unit.trim();
+    if (!firstName || !lastName || !unit) { setError('Enter a first name, last name and unit.'); return; }
+    try {
+      await saveResident({ ...draft, firstName, lastName, fullName: `${firstName} ${lastName}`, unit });
+      setDraft(null); setError('');
+    } catch { setError('Could not save the resident. Check available browser storage and try again.'); }
   }
   async function readImport(file: File) {
     setError(''); setMessage('');
@@ -183,17 +187,28 @@ export function RulesPage({ data, update }: { data: AppData; update: Update }) {
 
 export function SettingsPage({ data, update, reload }: { data: AppData; update: Update; reload: () => Promise<void> }) {
   const [draft, setDraft] = useState<ApplicationSettings>({ ...data.settings, image: { ...data.settings.image } }); const [message, setMessage] = useState(''); const [error, setError] = useState(''); const importRef = useRef<HTMLInputElement>(null);
+  const [unitsText, setUnitsText] = useState(data.settings.validUnits.join(', '));
   const change = (k: keyof ApplicationSettings, value: ApplicationSettings[typeof k]) => setDraft(v => ({ ...v, [k]: value }));
-  async function save() { if (!draft.buildingName.trim() || !draft.street.trim() || !draft.validUnits.length || draft.courierThreshold < 0 || draft.fuzzyThreshold < 0 || draft.fuzzyThreshold > 1) { setError('Check building details, units and numeric thresholds.'); return; } await update('settings', draft); setMessage('Settings saved on this device.'); setError(''); }
+  async function save() {
+    const validUnits = parseValidUnits(unitsText);
+    if (!draft.buildingName.trim() || !draft.street.trim() || !validUnits.length || draft.courierThreshold < 0 || draft.fuzzyThreshold < 0 || draft.fuzzyThreshold > 1) {
+      setError('Check building details, units and numeric thresholds.'); return;
+    }
+    const saved = { ...draft, validUnits };
+    try {
+      await update('settings', saved);
+      setDraft(saved); setUnitsText(validUnits.join(', ')); setMessage('Settings saved on this device.'); setError('');
+    } catch { setError('Could not save settings to this browser. Try again.'); }
+  }
   async function importData(file: File) { try { const parsed = JSON.parse(await file.text()); if (!parsed?.settings?.buildingName || !validateCouriers(parsed.couriers) || !Array.isArray(parsed.residents) || !Array.isArray(parsed.parcels) || !Array.isArray(parsed.tests)) throw new Error('Invalid LobbyLens export.');
-      if (!confirm('Replace all local LobbyLens data with this import?')) return; await storage.importAll(parsed); await reload(); setMessage('Local data imported.'); setError('');
+      if (!confirm('Replace all local LobbyLens data with this import?')) return; await storage.importAll(parsed); await reload(); setDraft({ ...parsed.settings, image: { ...parsed.settings.image } }); setUnitsText(parsed.settings.validUnits.join(', ')); setMessage('Local data imported.'); setError('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Import failed.'); } }
   async function clear(key: 'parcels' | 'tests', label: string) { if (!confirm(`Clear all ${label} on this device?`)) return; await update(key, []); setMessage(`${label} cleared.`); }
   return <><div className="page-head"><div><div className="eyebrow">Local configuration</div><h1>Settings</h1><p>Configure the building and label matching.</p></div><button className="button primary" onClick={save}>Save settings</button></div>{error && <div className="alert danger">{error}</div>}{message && <div className="alert success">{message}</div>}
-    <div className="two-col"><div className="stack"><div className="card"><div className="card-header"><h2 className="m-0">Building</h2></div><div className="card-body stack"><div className="field-grid">{(['buildingName','street','city','province','postalCode'] as const).map(k => <div className="field" key={k}><label htmlFor={`setting-${k}`}>{k}</label><input id={`setting-${k}`} className="input" value={draft[k]} onChange={e => change(k, e.target.value)}/></div>)}</div><div className="field"><label htmlFor="valid-units">Valid units (comma separated)</label><textarea id="valid-units" className="textarea" value={draft.validUnits.join(', ')} onChange={e => change('validUnits', e.target.value.split(',').map(x => x.trim()).filter(Boolean))}/></div></div></div>
+    <div className="two-col"><div className="stack"><div className="card"><div className="card-header"><h2 className="m-0">Building</h2></div><div className="card-body stack"><div className="field-grid">{(['buildingName','street','city','province','postalCode'] as const).map(k => <div className="field" key={k}><label htmlFor={`setting-${k}`}>{k}</label><input id={`setting-${k}`} className="input" value={draft[k]} onChange={e => change(k, e.target.value)}/></div>)}</div><div className="field"><label htmlFor="valid-units">Valid units (comma separated)</label><textarea id="valid-units" className="textarea" value={unitsText} onChange={e => setUnitsText(e.target.value)}/></div></div></div>
       <div className="card"><div className="card-header"><h2 className="m-0">Courier and matching thresholds</h2></div><div className="card-body field-grid"><NumberField label="Courier minimum score" value={draft.courierThreshold} onChange={v => change('courierThreshold', v)}/><NumberField label="Score difference" value={draft.courierMargin} onChange={v => change('courierMargin', v)}/><NumberField label="Resident fuzzy threshold" value={draft.fuzzyThreshold} onChange={v => change('fuzzyThreshold', v)} step="0.01"/></div></div></div>
       <div className="stack">
-      <div className="card"><div className="card-header"><h2 className="m-0">Data and maintenance</h2></div><div className="card-body stack"><div className="callout">Application data is stored only in the current browser and device. Export a backup before clearing browser storage.</div><div className="actions"><button className="button" onClick={async () => downloadJson('lobbylens-local-data.json', await storage.exportAll())}><Download size={14}/> Export local data</button><button className="button" onClick={() => importRef.current?.click()}><Upload size={14}/> Import local data</button><input ref={importRef} hidden type="file" accept="application/json,.json" onChange={e => e.target.files?.[0] && importData(e.target.files[0])}/></div><div className="divider"/><div className="actions"><button className="button danger" onClick={() => clear('parcels','parcel records')}>Clear parcels</button></div><button className="button danger" onClick={async () => { if (!confirm('Reset settings, residents, courier rules and parcels to building defaults?')) return; await storage.importAll({ settings: defaultSettings, residents: [], couriers: defaultCouriers, parcels: [], tests: [] }); await reload(); setDraft({ ...defaultSettings, image: { ...defaultSettings.image } }); setMessage('Building data reset.'); }}>Reset all building data</button></div></div></div></div>
+      <div className="card"><div className="card-header"><h2 className="m-0">Data and maintenance</h2></div><div className="card-body stack"><div className="callout">Application data is stored only in the current browser and device. Export a backup before clearing browser storage.</div><div className="actions"><button className="button" onClick={async () => downloadJson('lobbylens-local-data.json', await storage.exportAll())}><Download size={14}/> Export local data</button><button className="button" onClick={() => importRef.current?.click()}><Upload size={14}/> Import local data</button><input ref={importRef} hidden type="file" accept="application/json,.json" onChange={e => e.target.files?.[0] && importData(e.target.files[0])}/></div><div className="divider"/><div className="actions"><button className="button danger" onClick={() => clear('parcels','parcel records')}>Clear parcels</button></div><button className="button danger" onClick={async () => { if (!confirm('Reset settings, residents, courier rules and parcels to building defaults?')) return; await storage.importAll({ settings: defaultSettings, residents: [], couriers: defaultCouriers, parcels: [], tests: [] }); await reload(); setDraft({ ...defaultSettings, image: { ...defaultSettings.image } }); setUnitsText(defaultSettings.validUnits.join(', ')); setMessage('Building data reset.'); }}>Reset all building data</button></div></div></div></div>
   </>;
 }
 function NumberField({ label, value, onChange, step = '1' }: { label: string; value: number; onChange: (v: number) => void; step?: string }) { const id = label.toLowerCase().replace(/\W/g, '-'); return <div className="field"><label htmlFor={id}>{label}</label><input id={id} className="input" type="number" step={step} value={value} onChange={e => onChange(+e.target.value)}/></div>; }

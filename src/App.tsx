@@ -48,18 +48,28 @@ export default function App({ renderAppleRoute }: { renderAppleRoute?: (onCancel
       setData(d => d ? { ...d, [key]: value } : d); setError('');
     } catch { setError('Could not save to this browser. Check available storage.'); throw new Error('Storage failed.'); }
   }
-  async function importResidents(incoming: Resident[], newUnits: string[]) {
-    if (!data || !incoming.length) return;
-    const residents = [...data.residents, ...incoming];
+  async function saveResidentDirectory(residents: Resident[], newUnits: string[]) {
+    if (!data) throw new Error('Workspace is not ready.');
     const settings = { ...data.settings, validUnits: [...new Set([...data.settings.validUnits, ...newUnits])] };
     try {
       await storage.saveResidentDirectory(residents, settings);
       setData(current => current ? { ...current, residents, settings } : current);
       setError('');
     } catch {
-      setError('Could not save the resident import to this browser. Check available storage.');
+      setError('Could not save the resident directory to this browser. Check available storage.');
       throw new Error('Storage failed.');
     }
+  }
+  async function importResidents(incoming: Resident[], newUnits: string[]) {
+    if (!data || !incoming.length) return;
+    await saveResidentDirectory([...data.residents, ...incoming], newUnits);
+  }
+  async function saveResident(resident: Resident) {
+    if (!data) throw new Error('Workspace is not ready.');
+    const residents = data.residents.some(current => current.id === resident.id)
+      ? data.residents.map(current => current.id === resident.id ? resident : current)
+      : [...data.residents, resident];
+    await saveResidentDirectory(residents, [resident.unit]);
   }
   function navigate(next: Page) {
     if (isAppleRoute() && next !== 'apple-ocr') history.pushState(history.state, '', import.meta.env.BASE_URL);
@@ -78,7 +88,7 @@ export default function App({ renderAppleRoute }: { renderAppleRoute?: (onCancel
           {page === 'dashboard' && <DashboardPage data={data} navigate={navigate}/>}
           {page === 'scan' && <ScanPage/>}
           {page === 'register' && <RegisterPage data={data} update={update}/>}
-          {page === 'residents' && <DirectoryPage data={data} update={update} importResidents={importResidents}/>}
+          {page === 'residents' && <DirectoryPage data={data} update={update} importResidents={importResidents} saveResident={saveResident}/>}
           {page === 'rules' && <RulesPage data={data} update={update}/>}
           {page === 'settings' && <SettingsPage data={data} update={update} reload={async () => { const [settings, couriers, residents, parcels, tests] = await Promise.all([storage.settings(), storage.couriers(), storage.residents(), storage.parcels(), storage.tests()]); setData({ settings, couriers, residents, parcels, tests }); }}/>}
         </Suspense>}
