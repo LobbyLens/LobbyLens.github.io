@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Copy } from 'lucide-react';
 import type { AppData } from '../App';
 import type { ExtractedLabelFields, Parcel } from '../types';
 import { matchResident } from '../services/residentMatching';
@@ -56,6 +56,7 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   const [notes, setNotes] = useState(initialDraft?.notes || '');
   const [showNotes, setShowNotes] = useState(!!initialDraft?.notes);
   const [showOcrText, setShowOcrText] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
   const [showExtractedDetails, setShowExtractedDetails] = useState(false);
   const [duplicateApproved, setDuplicateApproved] = useState(initialDraft?.duplicateApproved || false);
   const [saving, setSaving] = useState(false);
@@ -99,6 +100,16 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
       setResidentSearch(verified ? residentLabel(verified) : '');
     }
     setDuplicateApproved(false);
+  }
+
+  async function copyOcrText() {
+    if (!rawText) return;
+    try {
+      await navigator.clipboard.writeText(rawText);
+      setCopyStatus('OCR text copied to clipboard.');
+    } catch {
+      setCopyStatus('Could not copy automatically. Press and hold the text below to copy it.');
+    }
   }
 
   async function register() {
@@ -153,7 +164,7 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
       {rawText && <button className="button" type="button" aria-expanded={showOcrText} onClick={() => setShowOcrText(value => !value)}>{showOcrText ? 'Hide OCR text' : 'View OCR text'}</button>}
       <button className="button" type="button" aria-expanded={showExtractedDetails} onClick={() => setShowExtractedDetails(value => !value)}>{showExtractedDetails ? 'Hide extracted details' : 'View extracted details'}</button>
     </div>
-    {showOcrText && rawText && <div className="card"><div className="card-header"><h2 className="m-0">Apple OCR text</h2></div><div className="card-body"><pre className="apple-ocr-raw">{rawText}</pre></div></div>}
+    {showOcrText && rawText && <div className="card"><div className="card-header"><h2 className="m-0">Apple OCR text</h2><button className="button small" type="button" onClick={() => void copyOcrText()}><Copy size={14}/> Copy</button></div><div className="card-body">{copyStatus && <div className={`alert ${copyStatus.startsWith('Could') ? 'danger' : 'success'}`} role="status">{copyStatus}</div>}<pre className="apple-ocr-raw">{rawText}</pre></div></div>}
     {showExtractedDetails && <div className="card"><div className="card-header"><h2 className="m-0">Review extracted details</h2></div>
       <div className="card-body stack">
         {fields.warnings.map(warning => <div className="alert warning" key={warning} style={{ marginBottom: 0 }}>{warning}</div>)}

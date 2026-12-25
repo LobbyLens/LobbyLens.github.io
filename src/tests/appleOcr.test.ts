@@ -4,7 +4,7 @@ import { defaultCouriers } from '../config/couriers/defaults';
 import { defaultSettings } from '../config/building';
 import { demoResidents } from '../data/residents';
 import { analyzeLabelText } from '../services/labelAnalysis';
-import { amazonWeightBeforeName, fleetOpticsStandaloneUnit, icsCourierStandaloneUnit } from './fixtures/ocrTexts';
+import { amazonWeightBeforeName, fleetOpticsStandaloneUnit, icsCourierStandaloneUnit, upsBilingualDestination } from './fixtures/ocrTexts';
 
 describe('Apple Shortcuts raw text analysis', () => {
   it('launches the LobbyLens shortcut', () => expect(APPLE_SHORTCUT_URL).toBe('shortcuts://run-shortcut?name=LobbyLens'));
@@ -95,6 +95,16 @@ describe('Apple Shortcuts raw text analysis', () => {
     const result = analyzeLabelText(raw, defaultSettings, defaultCouriers, demoResidents);
     expect(result.fields.postalCode).toBe('');
     expect(result.residentMatch.status).toBe('unresolved');
+  });
+  it('finds Ranjeet after a bilingual destination marker and phone number', () => {
+    const result = analyzeLabelText(upsBilingualDestination, defaultSettings, defaultCouriers, demoResidents);
+    expect(result.fields.courier).toBe('UPS');
+    expect(result.fields.recipientName).toBe('RANJEET MASSEY');
+    expect(result.fields.unit).toBe('1219');
+    expect(result.fields.street).toBe('525 ADELAIDE ST W');
+    expect(result.fields.postalCode).toBe('M5V 0N7');
+    expect(result.residentMatch.status).toBe('verified');
+    expect(result.residentMatch.suggested?.fullName).toBe('Ranjeet Massey');
   });
   it('does not treat an unrelated number after the street as a unit', () => {
     const raw = 'TO\nKirean Neath\n525 Adelaide St W\n12345\nToronto ON M5V 0N7';
