@@ -77,6 +77,35 @@ a # 5 ah ATS
 rr’ © EC 9 fad To PY (0 ad. / SliepuUn pie ‘oe
 At per`;
 
+export const amazonWeightBeforeName = `ast &free
+delivry
+aison apide
+t grauite
+ovie & tv
+treaning
+ns eiséries en line
+rine
+YYZ1
+2.1 Lbs
+12/09
+ARI ARMANI
+525 ADELAIDE ST W
+SUITE 1127
+M5V ON7 TORONTO , Ontario Canada
+DON8
+TBC135474541009
+DON8
+CYCLE 1
+ist ¿ free
+delvery
+isol rapide
+t grtuite
+NxRDvz3FY
+1/1051
+YXU1
+D 0N8
+TBC 135474541009`;
+
 export const icsCourierStandaloneUnit = `ICS COURIER
 M5VON7
 12345
