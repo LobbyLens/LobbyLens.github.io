@@ -5,7 +5,7 @@ import { demoResidents } from '../data/residents';
 import { classifyCourier, validateCouriers } from '../services/courierClassification';
 import { extractFields } from '../services/fieldExtraction';
 import { matchResident, normalizeName } from '../services/residentMatching';
-import { potentialDuplicate } from '../services/parcelManagement';
+import { potentialDuplicate, prepareParcelConfirmation } from '../services/parcelManagement';
 import type { ExtractedLabelFields, Parcel } from '../types';
 import { senderRecipient, unknownCourier, ambiguousCourier } from './fixtures/ocrTexts';
 
@@ -46,4 +46,32 @@ describe('duplicate detection', () => {
   const parcel = { courier: 'UPS', trackingNumber: '1Z 999-AA', id: 'one' } as Parcel;
   it('compares normalized courier and tracking number', () => expect(potentialDuplicate([parcel], 'ups', '1z999aa')?.id).toBe('one'));
   it('does not deduplicate missing tracking numbers', () => expect(potentialDuplicate([parcel], 'UPS', '')).toBeUndefined());
+});
+
+describe('parcel confirmation', () => {
+  const original = extract(label());
+  const yasmeen = demoResidents.find(resident => resident.fullName === 'Yasmeen Ferris')!;
+  const hassiba = demoResidents.find(resident => resident.fullName === 'Hassiba Ferris')!;
+
+  it('keeps the extracted recipient for the default verified match', () => {
+    const result = prepareParcelConfirmation(original, original, yasmeen, yasmeen.id, 'apple-shortcuts');
+    expect(result.corrected.recipientName).toBe('YASMEEN FERRIS');
+    expect(result.corrected.unit).toBe('335');
+    expect(result.manualCorrection).toBe(false);
+  });
+
+  it('records the manually chosen resident in the same unit and preserves the OCR original', () => {
+    const result = prepareParcelConfirmation(original, original, hassiba, yasmeen.id, 'apple-shortcuts');
+    expect(result.corrected.recipientName).toBe('Hassiba Ferris');
+    expect(result.corrected.unit).toBe('335');
+    expect(result.manualCorrection).toBe(true);
+    expect(original.recipientName).toBe('YASMEEN FERRIS');
+  });
+
+  it('uses the selected resident unit when a different unit is chosen', () => {
+    const kayla = demoResidents.find(resident => resident.fullName === 'Kayla Neveu Gordon')!;
+    const result = prepareParcelConfirmation(original, original, kayla, yasmeen.id, 'apple-shortcuts');
+    expect(result.corrected.recipientName).toBe('Kayla Neveu Gordon');
+    expect(result.corrected.unit).toBe('1202');
+  });
 });

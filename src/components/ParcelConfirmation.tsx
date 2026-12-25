@@ -3,7 +3,7 @@ import { Check, ChevronDown, Copy } from 'lucide-react';
 import type { AppData } from '../App';
 import type { ExtractedLabelFields, Parcel } from '../types';
 import { matchResident } from '../services/residentMatching';
-import { potentialDuplicate } from '../services/parcelManagement';
+import { potentialDuplicate, prepareParcelConfirmation } from '../services/parcelManagement';
 import { newId } from '../utils/id';
 import { storageTiles } from '../config/storageLocations';
 
@@ -38,10 +38,9 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   onCancel: () => void;
 }) {
   const [fields, setFields] = useState(initialDraft?.fields || original);
-  const [residentId, setResidentId] = useState(initialDraft?.residentId ?? (() => {
-    const initialMatch = matchResident(original, data.residents, data.settings);
-    return initialMatch.status === 'verified' ? initialMatch.suggested?.id || '' : '';
-  })());
+  const initialMatch = matchResident(original, data.residents, data.settings);
+  const defaultResidentId = initialMatch.status === 'verified' ? initialMatch.suggested?.id || '' : '';
+  const [residentId, setResidentId] = useState(initialDraft?.residentId ?? defaultResidentId);
   const [residentSearch, setResidentSearch] = useState(() => {
     const selected = data.residents.find(resident => resident.id === residentId);
     return selected ? residentLabel(selected) : initialDraft?.residentSearch || '';
@@ -63,6 +62,7 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   const [error, setError] = useState('');
   const match = matchResident(fields, data.residents, data.settings);
   const chosen = data.residents.find(resident => resident.id === residentId);
+  const residentOverridden = !!chosen && chosen.id !== defaultResidentId;
   const residentQuery = residentId ? '' : residentSearch.trim().toLowerCase();
   const residentOptions = data.residents.filter(resident => resident.active && `${resident.fullName} ${resident.unit}`.toLowerCase().includes(residentQuery));
   const duplicate = potentialDuplicate(data.parcels, fields.courier, fields.trackingNumber);
@@ -119,8 +119,7 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
     if (storageChoice === 'Other' && !storageLocation.trim()) { setError('Enter the other storage location before registering.'); return; }
     if (!storageChoice || !storageLocation.trim()) { setError('Select a storage location before registering.'); return; }
     if (duplicate && !duplicateApproved) { setError('Potential duplicate: confirm the duplicate warning before registering.'); return; }
-    const corrected = { ...fields, recipientName: fields.recipientName || chosen.fullName, unit: fields.unit || chosen.unit };
-    const manualCorrection = source === 'manual' || (Object.keys(corrected) as (keyof ExtractedLabelFields)[]).some(key => key !== 'warnings' && corrected[key] !== original[key]);
+    const { corrected, manualCorrection } = prepareParcelConfirmation(fields, original, chosen, defaultResidentId, source);
     const parcel: Parcel = {
       id: newId(), trackingNumber: corrected.trackingNumber, courier: corrected.courier,
       residentId: chosen.id, recipientName: corrected.recipientName, unit: corrected.unit,
@@ -138,9 +137,9 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   }
 
   return <div className="stack">
-    <div className="card resident-match" id="resident-match"><div className="card-header"><h2 className="m-0">Resident match</h2><span className={`badge ${match.status === 'verified' ? 'green' : match.status === 'possible' ? 'amber' : 'red'}`}>{match.status.toUpperCase()}</span></div>
+    <div className="card resident-match" id="resident-match"><div className="card-header"><h2 className="m-0">Resident match</h2><span className={`badge ${residentOverridden ? 'amber' : match.status === 'verified' ? 'green' : match.status === 'possible' ? 'amber' : 'red'}`}>{residentOverridden ? 'MANUAL SELECTION' : match.status.toUpperCase()}</span></div>
       <div className="card-body stack">
-        <p className="small muted" style={{ margin: 0 }}>{match.explanation}</p>
+        <p className="small muted" style={{ margin: 0 }}>{residentOverridden ? `${residentLabel(chosen)} will be used for this parcel instead of the extracted recipient.` : match.explanation}</p>
         {match.conflicts.length > 0 && <div className="alert danger" style={{ margin: 0 }}>{match.conflicts.join(' · ')}</div>}
         {match.candidates.length > 0 && <div className="stack" style={{ gap: 6 }}>{match.candidates.map(candidate => <button key={candidate.resident.id} type="button" aria-pressed={residentId === candidate.resident.id} className={`button resident-candidate ${residentId === candidate.resident.id ? 'selected' : ''}`} onClick={() => selectResident(candidate.resident)}><span>{residentLabel(candidate.resident)}</span><span className="small muted">{candidate.evidence.join(', ')}</span></button>)}</div>}
         <div className="field resident-picker" ref={residentPickerRef}><label htmlFor="resident-search">Search and confirm resident</label><div className="resident-picker-input"><input id="resident-search" className="input" role="combobox" aria-autocomplete="list" aria-expanded={residentOptionsOpen} aria-controls="resident-options" placeholder="Search by name or unit" value={residentSearch} onFocus={event => { setResidentOptionsOpen(true); if (residentId) event.currentTarget.select(); }} onChange={event => { setResidentSearch(event.target.value); setResidentId(''); setResidentOptionsOpen(true); }} onKeyDown={event => { if (event.key === 'Escape') setResidentOptionsOpen(false); if (event.key === 'ArrowDown' && residentOptionsOpen) { event.preventDefault(); residentOptionsRef.current?.querySelector('button')?.focus(); } if (event.key === 'Enter' && residentOptionsOpen && residentOptions.length === 1) { event.preventDefault(); selectResident(residentOptions[0]); } }}/><ChevronDown size={16} aria-hidden="true"/></div>
