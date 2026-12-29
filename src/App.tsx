@@ -24,12 +24,7 @@ const isAppleRoute = () => window.location.pathname.replace(/\/(?:index\.html)?\
 
 export default function App({ renderAppleRoute }: { renderAppleRoute?: (onCancel: () => void) => ReactNode }) {
   const [data, setData] = useState<AppData | null>(null); const [page, setPage] = useState<Page>(isAppleRoute() ? 'apple-ocr' : 'dashboard');
-  const [menu, setMenu] = useState(false); const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [updateReady, setUpdateReady] = useState(false);
-  useEffect(() => {
-    const onUpdateReady = () => setUpdateReady(true);
-    window.addEventListener('lobbylens:update-ready', onUpdateReady);
-    return () => window.removeEventListener('lobbylens:update-ready', onUpdateReady);
-  }, []);
+  const [menu, setMenu] = useState(false); const [message, setMessage] = useState(''); const [error, setError] = useState('');
   useEffect(() => {
     if (page === 'apple-ocr' || data) return;
     let active = true;
@@ -89,7 +84,7 @@ export default function App({ renderAppleRoute }: { renderAppleRoute?: (onCancel
     </aside>
     {menu && <button className="menu-backdrop" aria-label="Close menu" onClick={() => setMenu(false)}/>}
     <div className="main-area"><header className="topbar"><button className="icon-button mobile-only" aria-label="Open menu" onClick={() => setMenu(true)}><Menu size={21}/></button><div className="topbar-title">{page === 'apple-ocr' ? 'Apple OCR parcel scan' : navigation.find(n => n.id === page)?.label}</div><div className="topbar-right"><span className="topbar-building">{data?.settings.buildingName || (page === 'apple-ocr' ? defaultSettings.buildingName : 'Loading building')}</span></div></header>
-      <main className="content">{updateReady && <div className="alert success update-ready" role="status"><span>A new LobbyLens version has downloaded. Refresh when you are ready to use it.</span><button className="button small primary" type="button" onClick={() => window.location.reload()}>Refresh app</button></div>}{error && <div className="alert danger" role="alert">{error}</div>}{message && <div className="alert success" role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message">×</button></div>}
+      <main className="content">{error && <div className="alert danger" role="alert">{error}</div>}{message && <div className="alert success" role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss message">×</button></div>}
         {page === 'apple-ocr' && renderAppleRoute ? renderAppleRoute(() => navigate('dashboard')) : !data ? <div className="card p-8">Opening local workspace…</div> : <Suspense fallback={<div className="card p-8">Opening page…</div>}>
           {page === 'dashboard' && <DashboardPage data={data} navigate={navigate}/>}
           {page === 'scan' && <ScanPage/>}
