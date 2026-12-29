@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { APPLE_OCR_PATH, APPLE_SHORTCUT_URL, textFromShortcutHash } from '../config/appleShortcut';
+import { APPLE_OCR_RETURN_PREFIX, APPLE_OCR_RETURN_URL, APPLE_SHORTCUT_URL, textFromShortcutHash } from '../config/appleShortcut';
 import { ParcelConfirmation, type ConfirmationDraft } from '../components/ParcelConfirmation';
 import { storage } from '../services/storage';
 import { analyzeLabelText } from '../services/labelAnalysis';
@@ -35,8 +35,6 @@ function persistSnapshot(snapshot: Snapshot) {
 }
 
 export function AppleOCRPage({ onCancel }: { onCancel: () => void }) {
-  const returnUrl = `${window.location.origin}${APPLE_OCR_PATH}/`;
-  const automaticReturnPrefix = `${returnUrl}#ocr=`;
   const [initial] = useState(restoreSnapshot);
   const [data, setData] = useState<AppleData | null>(null);
   const [stage, setStage] = useState<Stage>(initial.stage);
@@ -155,10 +153,10 @@ export function AppleOCRPage({ onCancel }: { onCancel: () => void }) {
         {!window.isSecureContext && <div className="alert warning" style={{ margin: 0 }}>This HTTP address cannot read the clipboard automatically. Tap the text box and use Paste, or open the app over HTTPS.</div>}
         <button className="button primary apple-ocr-paste" type="button" onClick={pasteAndExtract}>Paste &amp; Extract</button>
         {error && <div className="alert danger" role="alert" style={{ margin: 0 }}>{error}</div>}
-        <div className="callout apple-ocr-handoff"><strong>Set up automatic return once in LobbyLens</strong><ol><li>After Apple’s text recognition, add <strong>URL Encode</strong> using the <strong>Recognized Text</strong> result.</li><li>In a <strong>Text</strong> action, enter the prefix below and insert the <strong>URL Encoded Text</strong> variable immediately after the equals sign.</li><li>Pass that Text result to <strong>Open URLs</strong>. The page will extract it without a paste tap.</li></ol><code className="apple-ocr-url">{automaticReturnPrefix}</code></div>
+        <div className="callout apple-ocr-handoff"><strong>Set up automatic return once in LobbyLens</strong><ol><li>After Apple’s text recognition, add <strong>URL Encode</strong> using the <strong>Recognized Text</strong> result.</li><li>In a <strong>Text</strong> action, enter the prefix below and insert the <strong>URL Encoded Text</strong> variable immediately after the equals sign.</li><li>Pass that Text result to <strong>Open URLs</strong>. The page will extract it without a paste tap.</li></ol><code className="apple-ocr-url">{APPLE_OCR_RETURN_PREFIX}</code></div>
         <div className="field"><label htmlFor="apple-ocr-text">Paste OCR text manually if clipboard access is unavailable</label><textarea id="apple-ocr-text" ref={textRef} className="input apple-ocr-textarea" value={rawText} onChange={event => setRawText(event.target.value)} onPaste={event => { const pasted = event.clipboardData?.getData('text/plain') || ''; if (pasted.trim()) { event.preventDefault(); void extractText(pasted); } }} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Paste the label text here, with one line per printed line"/></div>
         <div className="actions"><button className="button" type="button" onClick={() => void extractText(rawText)}>Extract typed text</button><a className="button ghost" href={APPLE_SHORTCUT_URL}>Launch LobbyLens shortcut</a></div>
-        <p className="small muted" style={{ margin: 0 }}>The label text stays in the URL fragment and is removed from the address bar after arrival. Shortcut return page: <code className="apple-ocr-url">{returnUrl}</code></p>
+        <p className="small muted" style={{ margin: 0 }}>The label text stays in the URL fragment and is removed from the address bar after arrival. Shortcut return page: <code className="apple-ocr-url">{APPLE_OCR_RETURN_URL}</code></p>
       </div></div>}
       {stage === 'results' && original && (data ? <ParcelConfirmation key={scanKey} data={data} original={original} rawText={rawText} initialDraft={draft} onDraftChange={setDraft} source="apple-shortcuts" saveParcels={saveParcels} onRegistered={parcel => { setRegistered(parcel); setStage('done'); }} notify={setMessage} onCancel={cancel} actions={<button className="button confirmation-scan-again" type="button" onClick={() => { reset(); window.location.href = APPLE_SHORTCUT_URL; }}>Scan Again</button>}/> : <div className="card p-8">Opening local workspace…</div>)}
       {stage === 'done' && <div className="card" style={{ maxWidth: 650 }}><div className="card-body stack" style={{ padding: 30 }}><span className="badge green" style={{ width: 'fit-content' }}><span aria-hidden="true">✓</span> REGISTERED</span><h1 style={{ margin: 0 }}>Parcel registered</h1><p className="muted small" style={{ margin: 0 }}>Resident notification simulated. No email or SMS was sent.</p><div className="callout">{registered?.recipientName} · Unit {registered?.unit} · {registered?.courier}</div><button className="button primary" onClick={() => { reset(); window.location.href = APPLE_SHORTCUT_URL; }}>Scan Next Parcel</button></div></div>}
