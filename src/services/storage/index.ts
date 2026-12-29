@@ -2,7 +2,7 @@ import { openDB } from 'idb';
 import type { ApplicationSettings, CourierConfig, OCRTestResult, Parcel, Resident } from '../../types';
 import { defaultSettings } from '../../config/building';
 import { amazonRecipientLayout, defaultCouriers } from '../../config/couriers/defaults';
-import { addUnit11, applyAdelaideBuilding, removeDefaultResidents } from './migrations';
+import { addUnit11, applyAdelaideBuilding, removeDefaultResidents, updateDefaultBuildingName } from './migrations';
 const dbPromise = openDB('lobbylens-v0', 1, { upgrade(db) { db.createObjectStore('kv'); } });
 const migrationPromise = dbPromise.then(async db => {
   const transaction = db.transaction('kv', 'readwrite');
@@ -48,6 +48,12 @@ const migrationPromise = dbPromise.then(async db => {
     const residents = (await transaction.store.get('residents')) as Resident[] | undefined;
     if (residents) await transaction.store.put(removeDefaultResidents(residents), 'residents');
     await transaction.store.put(true, 'default-resident-roster-removed');
+  }
+  if (!(await transaction.store.get('yonge-default-building-name-added'))) {
+    const settings = (await transaction.store.get('settings')) as ApplicationSettings | undefined;
+    const updated = updateDefaultBuildingName(settings ?? defaultSettings);
+    if (updated !== settings) await transaction.store.put(updated, 'settings');
+    await transaction.store.put(true, 'yonge-default-building-name-added');
   }
   await transaction.done;
 });

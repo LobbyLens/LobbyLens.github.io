@@ -24,7 +24,7 @@ Open `http://localhost:5176/`. Apple OCR runs in the installed iPhone Shortcut a
 - `src/data`: the supplied resident roster and disabled demonstration label data.
 - `src/tests/fixtures`: raw OCR text fixtures for deterministic rule tests.
 
-The default directory contains Venkata Aathee and the ten supplied residents. The configured building is 525 Adelaide St W, Toronto ON M5V 0N7. A one-time IndexedDB migration replaces the previous demonstration residents and building address on existing devices while preserving parcel records and other settings. Synthetic label rendering remains in the disabled browser OCR source for future testing.
+The default resident directory is empty. The default display name is **1 Yonge Street**; the configured label-matching address remains **525 Adelaide St W, Toronto ON M5V 0N7** until changed in Settings. Existing custom building names are preserved. Synthetic label rendering remains in the disabled browser OCR source for future testing.
 
 ## Apple Shortcuts OCR
 
@@ -44,7 +44,9 @@ The Apple OCR URL has its own JavaScript entry for direct navigation but renders
 
 ## Workflow
 
-From the dashboard, **Scan Parcel** launches the `LobbyLens` iPhone Shortcut directly. The shortcut photographs the label, recognizes its text and opens `/scan/apple-ocr/` with the encoded text in the URL fragment. LobbyLens immediately extracts the fields, validates the building and matches a resident, then scrolls to Resident match. A single search field lets you choose a resident by name or unit. The courier dropdown appears in the main review card, with Unknown courier and Other choices. **View OCR text** and **View extracted details** reveal supporting sections below it. Storage is selected from B1, B2, B3, CB, BW, GN, PH or a typed **Other** location. Notes appear only when requested. Potential duplicate tracking numbers require an additional acknowledgment. The parcel then appears in the register and dashboard. Notifications are only simulated.
+From the dashboard, **Scan Parcel** launches the `LobbyLens` iPhone Shortcut directly. Shortcut setup is expanded on first use and can be collapsed or reopened from the dashboard. The shortcut photographs the label, recognizes its text and opens `/scan/apple-ocr/` with the encoded text in the URL fragment. LobbyLens immediately extracts the fields, validates the building and matches a resident, then scrolls to Resident match. A single search field lets you choose a resident by name or unit. The courier dropdown appears in the main review card, with Unknown courier and Other choices. **View OCR text** and **View extracted details** reveal supporting sections below it. Storage is selected from the labels configured in Settings or a typed **Other** location. Notes appear only when requested. Potential duplicate tracking numbers require an additional acknowledgment. The parcel then appears in the register and dashboard. Notifications are only simulated.
+
+The parcel register also has **Add parcel** for manual entry. Select an active resident or enter a recipient name and unit, then choose a courier, received time and storage location; tracking and notes are optional. Manual records have `ocrSource: "manual"` and use the same local parcel register.
 
 The browser Tesseract scan page and OCR Lab are temporarily disconnected. Their source remains in `ScanBrowserOCR.tsx`, `OCRLab.tsx`, `src/services/ocr` and `src/services/imageProcessing` for a later restore. The production bundle check rejects these modules if they become reachable.
 
@@ -56,13 +58,13 @@ The default Amazon Logistics configuration uses a three-line recipient block: li
 
 The [GitHub Pages workflow](.github/workflows/deploy.yml) runs tests, builds the site and deploys `dist/` on every push to `main`, or on a manual run. In the repository's **Settings → Pages**, select **GitHub Actions** as the build source before the first deployment. The workflow uses the Pages base path reported by GitHub, so it works whether GitHub publishes this repository at the organization domain root or under a repository path. Use the deployed Apple OCR page's displayed return URL in the iOS shortcut.
 
-To deploy elsewhere, run `npm run build`, then serve `dist/` with a static host that serves directory index files. The build includes `dist/scan/apple-ocr/index.html`, so direct navigation and refresh on `/scan/apple-ocr` work without an application server. Use HTTPS for clipboard and service worker access on mobile. On a production HTTPS origin, the service worker pre-caches the Apple page and its static import graph; later visits reuse cached hashed assets. HTML is checked against the network first so deployments can update. The local Wi-Fi HTTP link cannot use the service worker. No backend routes or runtime environment variables are required. Apple's image recognition runs inside the iPhone Shortcut; the web app receives only its text.
+To deploy elsewhere, run `npm run build`, then serve `dist/` with a static host that serves directory index files. The build includes `dist/scan/apple-ocr/index.html`, so direct navigation and refresh on `/scan/apple-ocr` work without an application server. Use HTTPS for clipboard and service worker access on mobile. The app has a web manifest and install icons for PWA installation. On a production HTTPS origin, the service worker pre-caches both app routes, their lazy modules and the Radio Canada font. It checks for new builds when the app opens or returns to the foreground and periodically while open. New builds download in the background; a **Refresh app** notice lets the user apply them without interrupting an in-progress parcel. HTML is checked against the network first. The local Wi-Fi HTTP link cannot use the service worker. No backend routes or runtime environment variables are required. Apple's image recognition runs inside the iPhone Shortcut; the web app receives only its text.
 
 ## Storage and privacy
 
 Residents, courier rules, settings and parcel records live in IndexedDB on the current browser and device. Older browser OCR test history remains in storage and exports, but the OCR Lab is disabled. The Apple OCR flow does not receive label images. Browser cache or storage clearing can remove local data. Export local data before clearing it. No real email or SMS is sent.
 
-Both routes use the self-hosted Google Sans font and a fixed navy (`#1E3A5F`) primary color. The service worker caches the font for repeat visits. The sidebar brand uses Lucide's PackageSearch icon.
+Both routes use self-hosted Radio Canada and a fixed navy (`#1E3A5F`) primary color. The sidebar brand uses Lucide's PackageSearch icon.
 
 ## Validation
 

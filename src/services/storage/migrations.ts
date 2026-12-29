@@ -13,6 +13,10 @@ export function applyAdelaideBuilding(settings: ApplicationSettings): Applicatio
   };
 }
 
+export function updateDefaultBuildingName(settings: ApplicationSettings): ApplicationSettings {
+  return settings.buildingName === '525 Adelaide St W' ? { ...settings, buildingName: '1 Yonge Street' } : settings;
+}
+
 const seededResidents = new Map(demoResidents.map(resident => [resident.id, resident]));
 
 export function removeDefaultResidents(residents: Resident[]): Resident[] {

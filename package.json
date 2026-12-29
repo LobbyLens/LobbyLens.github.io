@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5176 --strictPort",
-    "build": "tsc -b && vite build && node scripts/verify-apple-bundle.mjs",
+    "build": "tsc -b && vite build && node scripts/stamp-service-worker.mjs && node scripts/verify-apple-bundle.mjs && node scripts/verify-pwa.mjs",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run"
   },

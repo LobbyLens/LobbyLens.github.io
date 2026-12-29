@@ -5,7 +5,7 @@ import type { ExtractedLabelFields, Parcel } from '../types';
 import { matchResident } from '../services/residentMatching';
 import { potentialDuplicate, prepareParcelConfirmation } from '../services/parcelManagement';
 import { newId } from '../utils/id';
-import { storageTiles } from '../config/storageLocations';
+import { getStorageLocations } from '../config/storageLocations';
 
 export interface ConfirmationDraft {
   fields: ExtractedLabelFields;
@@ -38,6 +38,7 @@ export function ParcelConfirmation({ data, original, rawText, source, ocrProcess
   onCancel: () => void;
 }) {
   const [fields, setFields] = useState(initialDraft?.fields || original);
+  const storageTiles = getStorageLocations(data.settings);
   const initialMatch = matchResident(original, data.residents, data.settings);
   const defaultResidentId = initialMatch.status === 'verified' ? initialMatch.suggested?.id || '' : '';
   const [residentId, setResidentId] = useState(initialDraft?.residentId ?? defaultResidentId);
